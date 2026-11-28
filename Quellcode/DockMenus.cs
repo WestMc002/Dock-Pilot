@@ -749,7 +749,7 @@ namespace DockPilot
                 byte[] content = null;
                 if (!dir && !onDock)
                 {
-                    try { if (new FileInfo(path).Length <= 1024 * 1024) content = File.ReadAllBytes(path); } catch { }
+                    try { content = SafeIo.ReadBytes(path, 1024 * 1024); } catch { } // ein Öffnen, Grenze beim Lesen
                 }
                 if (!DockNative.Recycle(path) || Exists(path)) continue; // nicht entfernt (z. B. schreibgeschützter Ordner)
                 _marked.Remove(it);

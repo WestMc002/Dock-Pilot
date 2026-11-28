@@ -19,6 +19,9 @@ namespace DockPilot
         /// Rechten neu gestartet – nach dem Start ohne weitere Rückfrage aktualisieren.</summary>
         internal static bool InstallNow;
 
+        /// <summary>„--aktualisieren“, aber das Ende der alten Instanz ließ sich nicht bestätigen: nicht installieren.</summary>
+        internal static bool OldInstanceUnclear;
+
         [STAThread]
         private static int Main(string[] args)
         {
@@ -39,7 +42,16 @@ namespace DockPilot
                 // ab 1.71 folgt die Versuchskennung (32 Hex-Zeichen): nur das Ergebnis genau dieses Versuchs lesen
                 int at = Array.FindIndex(args, a => string.Equals(a, "--nach-update", StringComparison.OrdinalIgnoreCase));
                 if (at >= 0 && at + 1 < args.Length && Updater.IsAttemptId(args[at + 1])) UpdateAttempt = args[at + 1];
-                InstallNow = Array.Exists(args, a => string.Equals(a, "--aktualisieren", StringComparison.OrdinalIgnoreCase));
+                // „--aktualisieren <Prozess-ID> <Startzeit>“: Kennung der alten (erhöhten) Instanz, auf deren Ende gewartet wird
+                int an = Array.FindIndex(args, a => string.Equals(a, "--aktualisieren", StringComparison.OrdinalIgnoreCase));
+                InstallNow = an >= 0;
+                int oldPid = 0;
+                long oldStart = 0;
+                if (an >= 0 && an + 2 < args.Length)
+                {
+                    int.TryParse(args[an + 1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out oldPid);
+                    long.TryParse(args[an + 2], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out oldStart);
+                }
                 if (!created && (afterUpdate || InstallNow))
                 {
                     try { created = mutex.WaitOne(10000); }
@@ -56,6 +68,14 @@ namespace DockPilot
                     }
                     catch { }
                     return 0;
+                }
+                // erst installieren, wenn die alte Instanz nachweislich beendet ist (Prozess-ID plus Startzeit), nicht schon,
+                // wenn sie die Einzelinstanz-Sperre freigibt
+                if (InstallNow && !Updater.WaitForOldInstance(oldPid, oldStart, 15000))
+                {
+                    InstallNow = false;
+                    OldInstanceUnclear = true;
+                    DockPilot.Log.Write("Update", "Update nicht installiert – das Ende der bisherigen Instanz ließ sich nicht bestätigen.");
                 }
 
                 Application.EnableVisualStyles();

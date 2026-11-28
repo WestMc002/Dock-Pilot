@@ -510,12 +510,15 @@ namespace DockPilot
                 return "Im Projektordner (mit Erstellen.bat) wird nicht automatisch aktualisiert – dort entsteht die EXE beim Erstellen.";
             // mit Administratorrechten nur aktualisieren, wenn es auf diesem System keine normalen Rechte gibt (dann über
             // den geschützten Arbeitsordner unter ProgramData); sonst mit normalen Rechten neu starten (RestartUnelevated)
-            if (Autostart.IsElevated && !AlwaysElevated) return ElevatedText;
+            if (Autostart.IsElevated && !AlwaysElevated) return ShellIsOtherUser ? OtherUserText : ElevatedText;
             if (PendingRestore() != null) return PendingText;
             return null;
         }
 
         private const string ElevatedText = "Dock Pilot läuft gerade mit Administratorrechten. Bitte Dock Pilot normal starten und dann aktualisieren.";
+
+        private const string OtherUserText = "Dock Pilot läuft mit den Administratorrechten eines anderen Benutzerkontos als die Windows-Oberfläche. " +
+            "Bitte Dock Pilot in diesem Benutzerkonto normal starten und dann aktualisieren.";
 
         /// <summary>
         /// Steht dem Update nur im Weg, dass Dock Pilot mit Administratorrechten läuft? Dann startet es sich mit normalen
@@ -531,18 +534,32 @@ namespace DockPilot
         /// <summary>
         /// Dock Pilot mit normalen Rechten neu starten („--aktualisieren“): mit dem Benutzerkonto der Windows-Oberfläche
         /// (Token des Explorers, CreateProcessWithTokenW), nicht mit den eigenen Administratorrechten. Läuft auch die
-        /// Oberfläche erhöht (Benutzerkontensteuerung aus), wird nichts gestartet. Der Aufrufer beendet sich danach;
-        /// die neue Instanz wartet auf die Einzelinstanz-Sperre und installiert dann ohne weitere Rückfrage.
+        /// Oberfläche erhöht (Benutzerkontensteuerung aus) oder gehört sie einem anderen Benutzerkonto, wird nichts
+        /// gestartet. Der Aufrufer beendet sich danach; die neue Instanz bekommt Prozess-ID und Startzeit
+        /// („--aktualisieren &lt;ID&gt; &lt;Startzeit&gt;“), wartet auf die Einzelinstanz-Sperre und auf das bestätigte Ende
+        /// dieser Instanz (WaitForOldInstance) und installiert erst dann ohne weitere Rückfrage.
         /// </summary>
         public static bool RestartUnelevated(bool tray)
         {
             IntPtr token = IntPtr.Zero;
             try
             {
-                token = ShellToken();
-                if (token == IntPtr.Zero) return false;
+                bool otherUser;
+                token = ShellToken(out otherUser);
+                if (token == IntPtr.Zero)
+                {
+                    if (otherUser) Log.Write("Update", "Kein Neustart mit normalen Rechten – die Windows-Oberfläche gehört einem anderen Benutzerkonto.");
+                    return false;
+                }
+                long start = OwnStartTime();
+                if (start <= 0)
+                {
+                    Log.Write("Update", "Kein Neustart mit normalen Rechten – die Startzeit dieser Instanz ist nicht lesbar.");
+                    return false;
+                }
                 string exe = Application.ExecutablePath;
-                string cmd = "\"" + exe + "\" --aktualisieren" + (tray ? " /tray" : "");
+                string cmd = "\"" + exe + "\" --aktualisieren " + Process.GetCurrentProcess().Id.ToString(CultureInfo.InvariantCulture) +
+                             " " + start.ToString(CultureInfo.InvariantCulture) + (tray ? " /tray" : "");
                 StartupInfo si = new StartupInfo();
                 si.cb = Marshal.SizeOf(typeof(StartupInfo));
                 ProcessInfo pi;
@@ -569,6 +586,34 @@ namespace DockPilot
         /// </summary>
         private static IntPtr ShellToken()
         {
+            bool otherUser;
+            return ShellToken(out otherUser);
+        }
+
+        /// <summary>
+        /// Gehört die Windows-Oberfläche (mit normalen Rechten) einem anderen Benutzerkonto als Dock Pilot? Dann weder
+        /// Neustart mit ihrem Token noch „keine normalen Rechte“ annehmen.
+        /// </summary>
+        private static bool ShellIsOtherUser
+        {
+            get
+            {
+                if (!Autostart.IsElevated) return false;
+                bool otherUser;
+                IntPtr token = ShellToken(out otherUser);
+                if (token != IntPtr.Zero) CloseHandle(token);
+                return otherUser;
+            }
+        }
+
+        /// <summary>
+        /// Wie ShellToken(), dazu otherUser = true, wenn das nicht erhöhte Token der Oberfläche zu einem anderen
+        /// Benutzerkonto (SID) gehört als der eigene Prozess; dann wird kein Token zurückgegeben – der Neustart darf das
+        /// Benutzerkonto nicht wechseln. Eine nicht lesbare SID gilt ebenso als anderes Konto.
+        /// </summary>
+        private static IntPtr ShellToken(out bool otherUser)
+        {
+            otherUser = false;
             IntPtr proc = IntPtr.Zero, shellToken = IntPtr.Zero, token = IntPtr.Zero;
             try
             {
@@ -584,6 +629,20 @@ namespace DockPilot
                 if (!DuplicateTokenEx(shellToken, 0x018B, IntPtr.Zero, 2, 1, out token)) { token = IntPtr.Zero; return IntPtr.Zero; }
                 int elevated, len;
                 if (!GetTokenInformation(token, 20, out elevated, 4, out len) || elevated != 0) return IntPtr.Zero; // TokenElevation
+                // gleiches Benutzerkonto (SID) wie der eigene Prozess, sonst kein Neustart mit diesem Token
+                bool same = false;
+                try
+                {
+                    using (System.Security.Principal.WindowsIdentity shellUser = new System.Security.Principal.WindowsIdentity(token))
+                    using (System.Security.Principal.WindowsIdentity self = System.Security.Principal.WindowsIdentity.GetCurrent())
+                        same = shellUser.User != null && self.User != null && shellUser.User.Equals(self.User);
+                }
+                catch { same = false; }
+                if (!same)
+                {
+                    otherUser = true;
+                    return IntPtr.Zero;
+                }
                 IntPtr result = token;
                 token = IntPtr.Zero;
                 return result;
@@ -601,18 +660,106 @@ namespace DockPilot
         /// Läuft Dock Pilot mit Administratorrechten auf einem System ohne normale Rechte (Benutzerkontensteuerung aus
         /// oder eingebautes Konto „Administrator“, z. B. auf Windows Server)? Dann gibt es keinen Neustart mit normalen
         /// Rechten; das Update läuft mit Administratorrechten, aber immer über den geschützten Arbeitsordner unter
-        /// %ProgramData% (Abweichung „ohne normale Rechte“). Erkennung: Die Windows-Oberfläche liefert kein Token mit
-        /// normalen Rechten. Ohne Oberfläche (z. B. kein Explorer) gilt das ebenso, weil dann niemand normal starten kann.
+        /// %ProgramData% (Abweichung „ohne normale Rechte“). Nur bei eindeutig erkanntem Systemzustand:
+        /// Benutzerkontensteuerung aus (EnableLUA = 0) oder eingebautes Konto „Administrator“ (RID 500) ohne Filter
+        /// (FilterAdministratorToken = 0 oder nicht gesetzt, z. B. Windows Server). Ein fehlendes oder nicht lesbares
+        /// Token der Oberfläche allein reicht nicht – dann bleibt es bei „bitte normal starten“. Liefert die Oberfläche
+        /// ein normales Token, wird ohnehin neu gestartet; gehört sie einem anderen Konto, gilt das nicht als
+        /// „keine normalen Rechte“.
         /// </summary>
         public static bool AlwaysElevated
         {
             get
             {
                 if (!Autostart.IsElevated) return false;
-                IntPtr token = ShellToken();
-                if (token == IntPtr.Zero) return true;
-                CloseHandle(token);
-                return false;
+                bool otherUser;
+                IntPtr token = ShellToken(out otherUser);
+                if (token != IntPtr.Zero) { CloseHandle(token); return false; }
+                if (otherUser) return false;
+                return NoUnelevatedRights();
+            }
+        }
+
+        /// <summary>Gibt es auf diesem System nachweislich keine normalen Rechte für das aktuelle Konto? Im Zweifel false.</summary>
+        private static bool NoUnelevatedRights()
+        {
+            try
+            {
+                using (Microsoft.Win32.RegistryKey key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System"))
+                {
+                    if (key == null) return false;
+                    object lua = key.GetValue("EnableLUA");
+                    if (lua is int && (int)lua == 0) return true; // Benutzerkontensteuerung aus
+                    if (!(lua is int)) return false;              // unklar
+                    using (System.Security.Principal.WindowsIdentity id = System.Security.Principal.WindowsIdentity.GetCurrent())
+                    {
+                        System.Security.Principal.SecurityIdentifier sid = id.User;
+                        // eingebautes Konto „Administrator“: Konto-SID (S-1-5-21-…) mit RID 500
+                        bool builtin = sid != null && sid.IsAccountSid() && sid.Value.EndsWith("-500", StringComparison.Ordinal);
+                        if (!builtin) return false;
+                        object filter = key.GetValue("FilterAdministratorToken");
+                        if (filter == null) return true;          // Standard: kein Filter
+                        return filter is int && (int)filter == 0;
+                    }
+                }
+            }
+            catch { return false; }
+        }
+
+        /// <summary>Startzeit der eigenen Instanz als FILETIME (UTC), wie GetProcessTimes sie liefert; 0 = unbekannt.</summary>
+        private static long OwnStartTime()
+        {
+            try
+            {
+                long creation, exit, kernel, user;
+                using (Process p = Process.GetCurrentProcess())
+                    if (GetProcessTimes(p.Handle, out creation, out exit, out kernel, out user)) return creation;
+            }
+            catch { }
+            return 0;
+        }
+
+        /// <summary>
+        /// „--aktualisieren“: auf das bestätigte Ende der alten Instanz (Prozess-ID plus Startzeit) warten, höchstens
+        /// timeoutMs. true = beendet (kein Prozess mehr mit dieser ID, oder die ID gehört inzwischen einem Prozess mit
+        /// anderer Startzeit); false = läuft noch, Angaben fehlen oder nicht prüfbar – dann nicht installieren.
+        /// </summary>
+        public static bool WaitForOldInstance(int pid, long startTime, int timeoutMs)
+        {
+            if (pid <= 0 || startTime <= 0) return false;
+            DateTime until = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+            while (true)
+            {
+                IntPtr h = OpenProcess(0x00101000, false, (uint)pid); // SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION
+                if (h == IntPtr.Zero)
+                {
+                    int err = Marshal.GetLastWin32Error();
+                    if (err == 87) return true; // ERROR_INVALID_PARAMETER: kein Prozess mit dieser ID mehr
+                    // anderer Fehler (z. B. kein Zugriff): nur ein sicher fehlender Prozess gilt als beendet
+                    try
+                    {
+                        bool found = false;
+                        foreach (Process p in Process.GetProcesses())
+                        {
+                            if (p.Id == pid) found = true;
+                            p.Dispose();
+                        }
+                        if (!found) return true;
+                    }
+                    catch { }
+                    if (DateTime.UtcNow >= until) return false;
+                    Thread.Sleep(250);
+                    continue;
+                }
+                try
+                {
+                    long creation, exit, kernel, user;
+                    if (!GetProcessTimes(h, out creation, out exit, out kernel, out user)) return false;
+                    if (creation != startTime) return true; // ID neu vergeben: die alte Instanz ist beendet
+                    int left = (int)Math.Max(0, (until - DateTime.UtcNow).TotalMilliseconds);
+                    return WaitForSingleObject(h, (uint)left) == 0; // WAIT_OBJECT_0: beendet
+                }
+                finally { CloseHandle(h); }
             }
         }
 
@@ -642,6 +789,9 @@ namespace DockPilot
         private static extern bool DuplicateTokenEx(IntPtr existing, uint access, IntPtr attributes, int level, int type, out IntPtr token);
         [DllImport("advapi32.dll", SetLastError = true)]
         private static extern bool GetTokenInformation(IntPtr token, int infoClass, out int info, int length, out int returned);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool GetProcessTimes(IntPtr process, out long creation, out long exit, out long kernel, out long user);
+        [DllImport("kernel32.dll", SetLastError = true)] private static extern uint WaitForSingleObject(IntPtr handle, uint ms);
         [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         private static extern bool CreateProcessWithTokenW(IntPtr token, int logonFlags, string application, string commandLine,
             int creationFlags, IntPtr environment, string currentDirectory, ref StartupInfo startup, out ProcessInfo info);
@@ -1034,11 +1184,14 @@ namespace DockPilot
 
         private static void CleanupLocked()
         {
-            if (!Directory.Exists(Folder)) return;
+            // automatisches Löschen im Temp-Ordner nie mit Administratorrechten und nur auf lokalen Pfaden ohne Umleitung
+            // (kein Netzwerk, kein subst, keine Verknüpfung oder Junction im Pfad)
+            if (Autostart.IsElevated) return;
+            if (!Directory.Exists(Folder) || !SafeIo.IsLocalUnredirected(Folder)) return;
             foreach (string dir in PendingDirs())
             {
                 if (!dir.StartsWith(Folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) continue;
-                if ((new DirectoryInfo(dir).Attributes & FileAttributes.ReparsePoint) != 0) continue;
+                if (!SafeIo.IsLocalUnredirected(dir)) continue;
                 if (!NothingToRestore(dir)) continue;
                 try
                 {
@@ -1071,9 +1224,11 @@ namespace DockPilot
             try
             {
                 string marker = Path.Combine(dir, PendingMarker);
-                if (new FileInfo(marker).Length > 4096) return MarkerKind.Unknown;
+                // ein Öffnen, Grenze beim Lesen durchgesetzt
+                string[] raw = SafeIo.ReadLines(marker, 4096);
+                if (raw == null) return MarkerKind.Unknown;
                 List<string> lines = new List<string>();
-                foreach (string l in File.ReadAllLines(marker, Encoding.UTF8))
+                foreach (string l in raw)
                 {
                     string t = l.Trim().TrimStart('\uFEFF');
                     if (t.Length > 0) lines.Add(t);
@@ -1106,9 +1261,9 @@ namespace DockPilot
             MarkerKind kind = ReadMarker(dir);
             if (kind == MarkerKind.Unknown) return false;
             string journal = Path.Combine(dir, "Wiederherstellung.txt");
-            if (!File.Exists(journal) || new FileInfo(journal).Length > 64 * 1024) return false;
-            string[] lines = File.ReadAllLines(journal, Encoding.UTF8);
-            if (lines.Length < 2 || !lines[0].StartsWith("Dock Pilot ", StringComparison.Ordinal) ||
+            if (!File.Exists(journal)) return false;
+            string[] lines = SafeIo.ReadLines(journal, 64 * 1024); // ein Öffnen, Grenze beim Lesen durchgesetzt
+            if (lines == null || lines.Length < 2 || !lines[0].StartsWith("Dock Pilot ", StringComparison.Ordinal) ||
                 !lines[0].EndsWith(" - Wiederherstellungsjournal", StringComparison.Ordinal)) return false;
             bool format2 = kind == MarkerKind.Format2;
             bool formatReady = !format2 && Array.IndexOf(lines, "Bereit") >= 0;
@@ -1364,19 +1519,27 @@ namespace DockPilot
         /// </summary>
         private static void CleanOldAttempts()
         {
+            // wie CleanupLocked: nie mit Administratorrechten, nur lokal und ohne Umleitung (Ordner und jeder Unterordner)
+            if (Autostart.IsElevated) return;
             try
             {
+                if (!Directory.Exists(Folder) || !SafeIo.IsLocalUnredirected(Folder)) return;
                 foreach (string dir in Directory.GetDirectories(Folder))
                 {
                     DirectoryInfo di = new DirectoryInfo(dir);
-                    if ((di.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+                    if (!SafeIo.IsLocalUnredirected(dir)) continue;
                     if (File.Exists(Path.Combine(dir, PendingMarker))) continue; // Wiederherstellung offen: nie automatisch löschen
                     if (di.LastWriteTimeUtc < DateTime.UtcNow.AddDays(-1)) try { di.Delete(true); } catch { }
                 }
                 foreach (string pattern in new string[] { "Reparatur-Skript-*.txt", TargetId + "-*.start", TargetId + "-*.bereit",
                     TargetId + "-*.freigabe", TargetId + "-*.empfangen", TargetId + "-*.tmp", "Update-" + TargetId + "-*.log" })
                     foreach (string f in Directory.GetFiles(Folder, pattern))
-                        try { if (File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddDays(-1)) File.Delete(f); } catch { }
+                        try
+                        {
+                            if ((File.GetAttributes(f) & FileAttributes.ReparsePoint) != 0) continue;
+                            if (File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddDays(-1)) File.Delete(f);
+                        }
+                        catch { }
             }
             catch { }
         }
@@ -2155,6 +2318,22 @@ $haveLock = $false
 $lock = $null
 $workTrusted = $false
 $target = Split-Path $Exe -Parent
+# Textdatei mit einem einzigen Oeffnen lesen, Grenze beim Lesen durchgesetzt; $null, wenn groesser als $max Bytes
+function Read-LinesLimited([string]$p, [int]$max) {
+  $fs = [System.IO.File]::Open($p, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
+  try {
+    $b = New-Object byte[] ($max + 1)
+    $n = 0
+    while ($n -lt $b.Length) { $k = $fs.Read($b, $n, $b.Length - $n); if ($k -le 0) { break }; $n += $k }
+  } finally { $fs.Dispose() }
+  if ($n -gt $max) { return $null }
+  $r = New-Object System.IO.StreamReader((New-Object System.IO.MemoryStream($b, 0, $n)), [System.Text.Encoding]::UTF8, $true)
+  try { $t = $r.ReadToEnd() } finally { $r.Dispose() }
+  $l = New-Object System.Collections.Generic.List[string]
+  foreach ($x in $t.Split([char]10)) { $l.Add($x.TrimEnd([char]13)) }
+  if ($l.Count -gt 0 -and $l[$l.Count - 1].Length -eq 0) { $l.RemoveAt($l.Count - 1) }
+  return ,$l.ToArray()
+}
 try {
   $deadline = (Get-Date).AddSeconds(60)
   while ((Test-OldInstance) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
@@ -2232,9 +2411,10 @@ try {
   $noRestart = $true
   $markerFile = Join-Path $Work 'Wiederherstellung-offen'
   Assert-Protected $markerFile
-  if ((Get-Item -LiteralPath $markerFile).Length -gt 4096) { throw 'Der Status ist zu gross.' }
+  $mraw = Read-LinesLimited $markerFile 4096
+  if ($null -eq $mraw) { throw 'Der Status ist zu gross.' }
   $altDir = Join-Path $Work 'Alt'
-  $mlines = @([System.IO.File]::ReadAllLines($markerFile) | ForEach-Object { $_.Trim().TrimStart([char]0xFEFF) } | Where-Object { $_.Length -gt 0 })
+  $mlines = @($mraw | ForEach-Object { $_.Trim().TrimStart([char]0xFEFF) } | Where-Object { $_.Length -gt 0 })
   if ($mlines.Count -eq 2 -and $mlines[0] -ceq 'Journalformat 2' -and $mlines[1] -eq $altDir) { $format2 = $true }
   elseif ($mlines.Count -eq 1 -and $mlines[0] -eq $altDir) { $format2 = $false }
   else { throw 'Der Status ist nicht lesbar.' }
@@ -2242,10 +2422,10 @@ try {
   $keywords = '^(Bereit$|Journalformat 2$|Geplant |Vorher |Ersetzt )'
   if (-not (Test-Path -LiteralPath $journal -PathType Leaf)) { throw 'Das Wiederherstellungsjournal fehlt.' }
   Assert-Protected $journal
-  if ((Get-Item -LiteralPath $journal).Length -gt 65536) { throw 'Das Wiederherstellungsjournal ist zu gross.' }
   if (Test-Path -LiteralPath $altDir) { Assert-Protected $altDir }
   $workTrusted = $true
-  $lines = [System.IO.File]::ReadAllLines($journal)
+  $lines = Read-LinesLimited $journal 65536
+  if ($null -eq $lines) { throw 'Das Wiederherstellungsjournal ist zu gross.' }
   if ($lines.Count -lt 2 -or -not $lines[0].StartsWith('Dock Pilot ') -or -not $lines[0].EndsWith(' - Wiederherstellungsjournal')) { throw 'Das Journal ist nicht lesbar.' }
   $format155 = (-not $format2) -and ($lines -ccontains 'Bereit')
   $withHash = $format2 -or $format155

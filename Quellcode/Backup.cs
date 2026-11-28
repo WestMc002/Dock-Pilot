@@ -39,9 +39,10 @@ namespace DockPilot
                 if (Directory.Exists(Settings.IconDirectory))
                     foreach (string f in Directory.GetFiles(Settings.IconDirectory))
                     {
-                        FileInfo fi = new FileInfo(f);
-                        if (fi.Length > 4 * 1024 * 1024) continue; // nur Symbole, keine großen Dateien
-                        Add(sb, SecIcon + fi.Name, File.ReadAllBytes(f));
+                        // nur Symbole, keine großen Dateien; ein Öffnen, Grenze beim Lesen
+                        byte[] data = SafeIo.ReadBytes(f, 4 * 1024 * 1024);
+                        if (data == null) continue;
+                        Add(sb, SecIcon + Path.GetFileName(f), data);
                     }
                 File.WriteAllText(file, sb.ToString(), new UTF8Encoding(false));
                 return null;
@@ -69,12 +70,13 @@ namespace DockPilot
         /// </summary>
         public static BackupContent Open(string file)
         {
-            FileInfo fi = new FileInfo(file);
-            if (!fi.Exists) throw new Exception("Die Datei wurde nicht gefunden.");
-            if (fi.Length > MaxFile) throw new Exception("Die Datei ist zu groß für eine Sicherung von Dock Pilot.");
+            if (!File.Exists(file)) throw new Exception("Die Datei wurde nicht gefunden.");
+            const string tooLarge = "Die Datei ist zu groß für eine Sicherung von Dock Pilot.";
             Dictionary<string, byte[]> parts = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
             long total = 0;
-            using (StreamReader reader = new StreamReader(file, Encoding.UTF8))
+            // ein Öffnen, die Grenze gilt beim Lesen (nicht nur für die vorher abgefragte Größe)
+            using (StreamReader reader = new StreamReader(new SafeIo.Limited(
+                new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read), MaxFile, tooLarge), Encoding.UTF8))
             {
                 string first = reader.ReadLine();
                 if (first == null || !first.StartsWith("; Dock Pilot Sicherung", StringComparison.Ordinal))

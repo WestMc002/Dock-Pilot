@@ -626,13 +626,17 @@ namespace DockPilot
     /// <summary>Einfache INI-Dateien (UTF-8).</summary>
     internal static class Ini
     {
+        /// <summary>Obergrenze für eine INI-Datei (Einstellungen, Dock-Einträge, RocketDock-Import).</summary>
+        private const int MaxIni = 4 * 1024 * 1024;
+
         public static Dictionary<string, string> ReadFlat(string path)
         {
             if (!File.Exists(path)) return null;
             Dictionary<string, string> values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             try
             {
-                foreach (string raw in File.ReadAllLines(path, Encoding.UTF8))
+                // ein Öffnen, Grenze beim Lesen durchgesetzt; zu groß = wie unlesbar (leer)
+                foreach (string raw in SafeIo.ReadLines(path, MaxIni) ?? new string[0])
                 {
                     string line = raw.Trim();
                     if (line.Length == 0 || line.StartsWith(";") || line.StartsWith("[")) continue;
@@ -653,7 +657,17 @@ namespace DockPilot
         public static List<KeyValuePair<string, Dictionary<string, string>>> ReadSections(string path, Encoding enc)
         {
             if (!File.Exists(path)) return null;
-            try { return ParseSections(File.ReadAllLines(path, enc)); }
+            try
+            {
+                // ein Öffnen, Grenze beim Lesen durchgesetzt; zu groß = wie unlesbar (leer)
+                string[] lines = SafeIo.ReadLines(path, MaxIni, enc);
+                if (lines == null)
+                {
+                    Log.Write("Einstellungen", "Datei zu groß, nicht gelesen: " + Path.GetFileName(path));
+                    return new List<KeyValuePair<string, Dictionary<string, string>>>();
+                }
+                return ParseSections(lines);
+            }
             catch { return new List<KeyValuePair<string, Dictionary<string, string>>>(); }
         }
 

@@ -182,6 +182,13 @@ namespace DockPilot
                             AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     });
                 });
+            if (Program.OldInstanceUnclear && !Demo.Active)
+                _invoker.BeginInvoke((MethodInvoker)delegate
+                {
+                    MessageBox.Show("Update nicht installiert – die bisherige Dock-Pilot-Instanz hat sich nicht nachweislich beendet.\n\n" +
+                        "Dock Pilot läuft in der bisherigen Version weiter. Das Update kann später erneut gestartet werden.",
+                        AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                });
             _autoRetry = new System.Windows.Forms.Timer();
             _autoRetry.Interval = 5 * 60 * 1000;
             _autoRetry.Tick += delegate { _autoRetry.Stop(); TryAutoUpdate(); };
