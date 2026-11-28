@@ -34,50 +34,58 @@ namespace DockPilot
                 return Demo.RunScreenshots(dir) ? 0 : 1;
             }
 
-            bool created;
-            using (Mutex mutex = new Mutex(true, "DockPilot_SingleInstance", out created))
+            // Neustart durch das Update-Skript: warten, bis sich die alte Instanz beendet hat
+            bool afterUpdate = Array.Exists(args, a => string.Equals(a, "--nach-update", StringComparison.OrdinalIgnoreCase));
+            // ab 1.71 folgt die Versuchskennung (32 Hex-Zeichen): nur das Ergebnis genau dieses Versuchs lesen
+            int at = Array.FindIndex(args, a => string.Equals(a, "--nach-update", StringComparison.OrdinalIgnoreCase));
+            if (at >= 0 && at + 1 < args.Length && Updater.IsAttemptId(args[at + 1])) UpdateAttempt = args[at + 1];
+            // „--aktualisieren <Prozess-ID> <Startzeit>“: Kennung der alten (erhöhten) Instanz, auf deren Ende gewartet wird
+            int an = Array.FindIndex(args, a => string.Equals(a, "--aktualisieren", StringComparison.OrdinalIgnoreCase));
+            InstallNow = an >= 0;
+            int oldPid = 0;
+            long oldStart = 0;
+            if (an >= 0 && an + 2 < args.Length)
             {
-                // Neustart durch das Update-Skript: warten, bis sich die alte Instanz beendet hat
-                bool afterUpdate = Array.Exists(args, a => string.Equals(a, "--nach-update", StringComparison.OrdinalIgnoreCase));
-                // ab 1.71 folgt die Versuchskennung (32 Hex-Zeichen): nur das Ergebnis genau dieses Versuchs lesen
-                int at = Array.FindIndex(args, a => string.Equals(a, "--nach-update", StringComparison.OrdinalIgnoreCase));
-                if (at >= 0 && at + 1 < args.Length && Updater.IsAttemptId(args[at + 1])) UpdateAttempt = args[at + 1];
-                // „--aktualisieren <Prozess-ID> <Startzeit>“: Kennung der alten (erhöhten) Instanz, auf deren Ende gewartet wird
-                int an = Array.FindIndex(args, a => string.Equals(a, "--aktualisieren", StringComparison.OrdinalIgnoreCase));
-                InstallNow = an >= 0;
-                int oldPid = 0;
-                long oldStart = 0;
-                if (an >= 0 && an + 2 < args.Length)
-                {
-                    int.TryParse(args[an + 1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out oldPid);
-                    long.TryParse(args[an + 2], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out oldStart);
-                }
-                if (!created && (afterUpdate || InstallNow))
-                {
-                    try { created = mutex.WaitOne(10000); }
-                    catch (AbandonedMutexException) { created = true; }
-                }
-                if (!created)
-                {
-                    // Läuft schon – dort das Dock einblenden
-                    try
-                    {
-                        EventWaitHandle ev = EventWaitHandle.OpenExisting(TrayContext.ShowSettingsEventName);
-                        ev.Set();
-                        ev.Dispose();
-                    }
-                    catch { }
-                    return 0;
-                }
-                // erst installieren, wenn die alte Instanz nachweislich beendet ist (Prozess-ID plus Startzeit), nicht schon,
-                // wenn sie die Einzelinstanz-Sperre freigibt
-                if (InstallNow && !Updater.WaitForOldInstance(oldPid, oldStart, 15000))
-                {
-                    InstallNow = false;
-                    OldInstanceUnclear = true;
-                    DockPilot.Log.Write("Update", "Update nicht installiert – das Ende der bisherigen Instanz ließ sich nicht bestätigen.");
-                }
+                int.TryParse(args[an + 1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out oldPid);
+                long.TryParse(args[an + 2], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out oldStart);
+            }
+            bool restart = afterUpdate || InstallNow;
+            // gemeinsame Frist für das Ende der alten Instanz und die Freigabe der Sperre
+            DateTime until = DateTime.UtcNow.AddSeconds(30);
+            // erst installieren, wenn die alte Instanz nachweislich beendet ist (Prozess-ID plus Startzeit), nicht schon,
+            // wenn sie die Einzelinstanz-Sperre freigibt
+            if (InstallNow && !Updater.WaitForOldInstance(oldPid, oldStart, 30000))
+            {
+                InstallNow = false;
+                OldInstanceUnclear = true;
+                DockPilot.Log.Write("Update", "Update nicht installiert – das Ende der bisherigen Instanz ließ sich nicht bestätigen.");
+            }
 
+            bool created;
+            Mutex lockHandle = SingleInstance.Acquire(restart, until, out created);
+            if (lockHandle == null || !created)
+            {
+                if (lockHandle != null) lockHandle.Dispose();
+                // Läuft schon – dort das Dock einblenden (bei einer Instanz mit Administratorrechten aus Versionen bis 1.88
+                // ist das Ereignis nicht erreichbar; dann bleibt es still beim Beenden)
+                try
+                {
+                    EventWaitHandle ev = EventWaitHandle.OpenExisting(TrayContext.ShowSettingsEventName);
+                    ev.Set();
+                    ev.Dispose();
+                }
+                catch { }
+                if (restart)
+                {
+                    DockPilot.Log.Write("Update", "Neustart nach dem Update abgebrochen – die bisherige Instanz läuft noch.");
+                    if (OldInstanceUnclear)
+                        MessageBox.Show("Update nicht installiert – die bisherige Dock-Pilot-Instanz hat sich nicht beendet.\n\n" +
+                            "Dock Pilot läuft in der bisherigen Version weiter.", AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                return 0;
+            }
+            using (Mutex mutex = lockHandle)
+            {
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 Application.ThreadException += delegate (object s, ThreadExceptionEventArgs e)

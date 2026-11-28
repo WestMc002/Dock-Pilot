@@ -95,7 +95,8 @@ namespace DockPilot
             };
             _tray.Visible = true;
 
-            _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowSettingsEventName);
+            // mit Zugriffsrechten für das eigene Konto: auch ein normaler Start erreicht eine Instanz mit Administratorrechten
+            _showEvent = SingleInstance.CreateShowEvent(ShowSettingsEventName);
             _showWait = ThreadPool.RegisterWaitForSingleObject(_showEvent, delegate
             {
                 // zweiter Programmstart: nur das Dock einblenden (die Einstellungen öffnet das Tray-Symbol)
