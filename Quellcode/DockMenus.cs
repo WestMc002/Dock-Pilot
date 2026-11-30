@@ -728,6 +728,14 @@ namespace DockPilot
         /// </summary>
         private void TakeOut(ToolStrip strip, List<ToolStripItem> moved)
         {
+            // Arbeit, die ein Beenden für ein Update nicht unterbrechen darf (Work)
+            if (!Work.Enter()) return;
+            try { TakeOutCore(strip, moved); }
+            finally { Work.Exit(); }
+        }
+
+        private void TakeOutCore(ToolStrip strip, List<ToolStripItem> moved)
+        {
             List<string> paths = new List<string>();
             foreach (ToolStripItem it in moved) paths.Add((string)it.Tag);
             bool onDock = DragDrop != null && DragDrop(paths);

@@ -344,6 +344,14 @@ namespace DockPilot
         /// </summary>
         private void DropIntoFolder(int index, string[] files)
         {
+            // Arbeit, die ein Beenden für ein Update nicht unterbrechen darf (Work)
+            if (!Work.Enter()) return;
+            try { DropIntoFolderCore(index, files); }
+            finally { Work.Exit(); }
+        }
+
+        private void DropIntoFolderCore(int index, string[] files)
+        {
             string folder = IconLoader.Expand(_items[index].Folder).TrimEnd('\\');
             string error = null;
             int done = 0;

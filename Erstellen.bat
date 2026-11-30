@@ -6,7 +6,7 @@ ECHO #                                     #
 ECHO #  Autor: Guenther Schoder            #
 ECHO #         www.westmc002.de            #
 ECHO #                                     #
-ECHO #  Datum: 10.11.2026 / 22.11.2026     #
+ECHO #  Datum: 10.11.2026 / 30.11.2026     #
 ECHO #######################################
 ECHO.
 
@@ -93,23 +93,26 @@ ECHO Erfolgreich erstellt: %EXE% (Version %VER%)
 
 REM Optionale projektspezifische Zusatzschritte hier einfuegen
 REM Screenshots fuer GitHub aus Beispieldaten (hell und dunkel) nach Screenshots,
-REM nur auf Nachfrage: ohne Antwort nach 10 Sekunden Nein, bei /nopause nie
-IF /I "%~1"=="/nopause" GOTO :NOSHOTS
+REM nur auf Nachfrage: ohne Antwort nach 10 Sekunden Nein, bei /nopause nie.
+REM Bei J wird danach ohne weitere Frage auch das Release-Paket erstellt und signiert.
+IF /I "%~1"=="/nopause" GOTO :NOPAKET
 ECHO.
-CHOICE /C JN /T 10 /D N /M "Screenshots fuer GitHub erstellen (nach 10 s automatisch Nein)"
-IF ERRORLEVEL 2 GOTO :NOSHOTS
+CHOICE /C JN /T 10 /D N /M "Screenshots und Release-Paket erstellen (nach 10 s automatisch Nein)"
+IF ERRORLEVEL 2 GOTO :ASKPAKET
 ECHO Erstelle Screenshots (bitte Maus und Tastatur kurz nicht benutzen) ...
 START "" /WAIT "%EXE%" --screenshots "%CD%\Screenshots"
 IF ERRORLEVEL 1 (ECHO Hinweis: Screenshots fehlgeschlagen - siehe Screenshots\Fehler.txt) ELSE (ECHO Screenshots erstellt.)
-:NOSHOTS
+GOTO :PAKET
 
 REM Release-Paket fuer GitHub: ZIP (EXE und Anleitung) und signiertes Manifest im Ordner
-REM Release (Schluessel und Skript in ..\Signatur), nur auf Nachfrage: ohne Antwort
-REM nach 10 Sekunden Nein, bei /nopause nie. Ein aelteres Paket wird ersetzt.
-IF /I "%~1"=="/nopause" GOTO :NOPAKET
+REM Release (Schluessel und Skript in ..\Signatur). Ohne Screenshots nur auf Nachfrage:
+REM ohne Antwort nach 10 Sekunden Nein. Ein aelteres Paket wird ersetzt.
+:ASKPAKET
 ECHO.
 CHOICE /C JN /T 10 /D N /M "Release-Paket erstellen und signieren (nach 10 s automatisch Nein)"
 IF ERRORLEVEL 2 GOTO :NOPAKET
+
+:PAKET
 SET "PAKETDIR=%CD%\Release"
 SET "PAKETNAME=%NAME: =-%-%VER%.zip"
 IF EXIST "%PAKETDIR%\" DEL /F /Q "%PAKETDIR%\*.*" >NUL 2>&1

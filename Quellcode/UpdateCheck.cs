@@ -543,6 +543,20 @@ namespace DockPilot
         /// </summary>
         public static bool RestartUnelevated(bool tray)
         {
+            // keine neue Arbeit mehr beginnen; läuft gerade welche (dieser Aufruf kommt aus dem UI-Thread und darf nicht
+            // warten), kein Neustart – das automatische Update versucht es später erneut
+            if (!Work.Close(0))
+            {
+                Log.Write("Update", "Kein Neustart mit normalen Rechten – Dock Pilot ist gerade beschäftigt.");
+                return false;
+            }
+            bool ok = false;
+            try { ok = RestartUnelevatedCore(tray); return ok; }
+            finally { if (!ok) Work.Open(); }
+        }
+
+        private static bool RestartUnelevatedCore(bool tray)
+        {
             try
             {
                 bool otherUser;
@@ -957,7 +971,11 @@ namespace DockPilot
             }
             finally
             {
-                if (!started) Interlocked.Exchange(ref _busy, 0);
+                if (!started)
+                {
+                    Interlocked.Exchange(ref _busy, 0);
+                    Work.Open(); // Update gescheitert: Arbeit ist wieder erlaubt
+                }
             }
         }
 
@@ -1048,6 +1066,10 @@ namespace DockPilot
                                      "Erwartet: " + release.Sha256 + "\nErhalten: " + hash;
                 throw bad;
             }
+            // Ab hier wird Dock Pilot gleich beendet: keine neue Arbeit mehr beginnen (Work) und laufende abwarten,
+            // bevor das Update-Skript startet (höchstens 2 Minuten; sonst Abbruch ohne Änderung, Sperre wieder offen)
+            if (!Work.Close(120000))
+                throw new Exception("Dock Pilot ist gerade beschäftigt. Bitte das Update später noch einmal starten.");
             string logFile = LogFor(attemptId);
             string exe = Application.ExecutablePath;
             // Ohne normale Rechte (AlwaysElevated) läuft Dock Pilot schon erhöht: dann immer der geschützte Weg, auch wenn

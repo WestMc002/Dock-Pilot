@@ -103,6 +103,14 @@ namespace DockPilot
         /// <summary>Einträge, Einstellungen und Symbole in eine Datei sichern (der zuletzt gespeicherte Stand).</summary>
         private void ExportBackup()
         {
+            // Arbeit, die ein Beenden für ein Update nicht unterbrechen darf (Work)
+            if (!Work.Enter()) return;
+            try { ExportBackupCore(); }
+            finally { Work.Exit(); }
+        }
+
+        private void ExportBackupCore()
+        {
             using (SaveFileDialog dlg = new SaveFileDialog())
             {
                 dlg.Title = "Dock und Einstellungen sichern";

@@ -152,7 +152,7 @@ namespace DockPilot
                 _invoker.BeginInvoke((MethodInvoker)delegate { Updater.InstallInteractive(VisibleForm, _invoker, null); });
             };
             Updater.AvailableChanged += delegate { NotifyUpdate(); };
-            Updater.ExitRequested += delegate { ExitApp(); };
+            Updater.ExitRequested += delegate { ExitWhenIdle(); };
             _tray.BalloonTipClicked += delegate
             {
                 if (_balloonIsUpdate) Updater.InstallInteractive(VisibleForm, _invoker, null);
@@ -389,7 +389,7 @@ namespace DockPilot
             _autoRetry.Stop();
             if (restart)
             {
-                if (Updater.RestartUnelevated(VisibleForm == null)) ExitApp();
+                if (Updater.RestartUnelevated(VisibleForm == null)) ExitWhenIdle();
                 return;
             }
             Updater.InstallSilently(_invoker, VisibleForm == null);
@@ -397,6 +397,7 @@ namespace DockPilot
 
         private bool BusyForUpdate()
         {
+            if (Work.Running > 0) return true; // Papierkorb, Verknüpfungen, Sicherung, Import
             if (_dock.Busy) return true;
             foreach (DockWindow d in _extra) if (d != null && d.Busy) return true;
             if (_form != null && !_form.IsDisposed && _form.HasChanges()) return true;
@@ -438,6 +439,14 @@ namespace DockPilot
 
         /// <summary>Import ausführen und Ergebnis melden. Rückgabe: neue Einträge oder null (abgebrochen/Fehler).</summary>
         private List<DockItem> RunImport(string path, IWin32Window owner)
+        {
+            // Arbeit, die ein Beenden für ein Update nicht unterbrechen darf (Work)
+            if (!Work.Enter()) return null;
+            try { return RunImportCore(path, owner); }
+            finally { Work.Exit(); }
+        }
+
+        private List<DockItem> RunImportCore(string path, IWin32Window owner)
         {
             try
             {
@@ -489,6 +498,14 @@ namespace DockPilot
 
         /// <summary>Sicherung auswählen und einspielen: ersetzt Einträge und Einstellungen und übernimmt sie sofort.</summary>
         private bool ImportBackup(Form owner)
+        {
+            // Arbeit, die ein Beenden für ein Update nicht unterbrechen darf (Work)
+            if (!Work.Enter()) return false;
+            try { return ImportBackupCore(owner); }
+            finally { Work.Exit(); }
+        }
+
+        private bool ImportBackupCore(Form owner)
         {
             string file;
             using (OpenFileDialog dlg = new OpenFileDialog())
@@ -668,6 +685,29 @@ namespace DockPilot
         private void OnPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
         {
             Theme.Accent = Theme.SystemAccent;
+        }
+
+        /// <summary>
+        /// Für ein Update beenden: unmittelbar vorher noch einmal prüfen, ob Arbeit läuft (Work, z. B. aus einer offenen
+        /// Rückfrage heraus). Dann höchstens 45 s warten; läuft sie danach noch, nicht beenden und die Sperre wieder
+        /// öffnen – das Update-Skript bricht dann nach seiner Wartezeit ohne Änderung ab.
+        /// </summary>
+        private void ExitWhenIdle()
+        {
+            if (Work.Running == 0) { ExitApp(); return; }
+            DateTime until = DateTime.UtcNow.AddSeconds(45);
+            System.Windows.Forms.Timer wait = new System.Windows.Forms.Timer();
+            wait.Interval = 200;
+            wait.Tick += delegate
+            {
+                if (Work.Running > 0 && DateTime.UtcNow < until) return;
+                wait.Stop();
+                wait.Dispose();
+                if (Work.Running == 0) { ExitApp(); return; }
+                Work.Open();
+                Log.Write("Update", "Nicht beendet – Dock Pilot war noch beschäftigt. Das Update wird nicht installiert.");
+            };
+            wait.Start();
         }
 
         private void ExitApp()

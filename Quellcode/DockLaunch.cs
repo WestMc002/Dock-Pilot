@@ -430,6 +430,14 @@ namespace DockPilot
         /// <summary>Aus einem Ordnermenü entfernte Dateien wieder an ihren Platz legen (die Kopie im Papierkorb bleibt dort).</summary>
         private void RestoreFiles()
         {
+            // Arbeit, die ein Beenden für ein Update nicht unterbrechen darf (Work)
+            if (!Work.Enter()) return;
+            try { RestoreFilesCore(); }
+            finally { Work.Exit(); }
+        }
+
+        private void RestoreFilesCore()
+        {
             List<KeyValuePair<string, byte[]>> files = _undoFiles;
             _undoFiles = null;
             if (files == null) return;
