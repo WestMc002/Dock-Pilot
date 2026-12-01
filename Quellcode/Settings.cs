@@ -22,6 +22,25 @@ namespace DockPilot
         {
             get { return Path.GetDirectoryName(Application.ExecutablePath); }
         }
+
+        /// <summary>Deutsche und englische Anleitung neben der EXE (auch im Release-Paket und im Update).</summary>
+        public const string ManualGerman = "Anleitung.txt", ManualEnglish = "Manual.txt";
+
+        /// <summary>
+        /// Anleitung in der eingestellten Sprache: Deutsch = Anleitung.txt, sonst Manual.txt. Fehlt die Datei
+        /// (die englische kommt erst mit dem zweiten Update nach der Umstellung per Update auf den PC), die andere.
+        /// </summary>
+        public static string ManualPath
+        {
+            get
+            {
+                bool german = Ui.Language == UiLanguage.DE;
+                string path = Path.Combine(ExeDirectory, german ? ManualGerman : ManualEnglish);
+                if (File.Exists(path)) return path;
+                string other = Path.Combine(ExeDirectory, german ? ManualEnglish : ManualGerman);
+                return File.Exists(other) ? other : path;
+            }
+        }
     }
 
     internal enum DockEdge { Oben = 0, Unten = 1, Links = 2, Rechts = 3 }
@@ -93,6 +112,8 @@ namespace DockPilot
         public bool HideOnFullscreen = true;      // bei Vollbild-Programmen (Spiele, Videos) nicht einblenden
         public bool Locked = false;               // Einträge sperren (kein Verschieben per Maus)
         public bool Animate = true;
+        /// <summary>Sprache der Oberfläche (INI „Sprache“: Auto, DE, EN).</summary>
+        public UiLanguage Language = UiLanguage.Auto;
         public int AnimSpeed = 1;                 // 0 = schnell, 1 = normal, 2 = langsam (Zoom, Ein-/Ausblenden, Hüpfen)
         public bool AlwaysOnTop = true;           // Bildschirmebene: immer im Vordergrund
         public bool RaiseOnHover = true;          // sonst: Maus über dem Dock holt es nach vorne (nach "Einblenden nach")
@@ -130,7 +151,7 @@ namespace DockPilot
             LabelSize = o.LabelSize; LabelBold = o.LabelBold; LabelFont = o.LabelFont; LabelColorMode = o.LabelColorMode; LabelCustomColor = o.LabelCustomColor; LabelShadow = o.LabelShadow; LabelShadowSize = o.LabelShadowSize;
             Labels = o.Labels; ShowRunning = o.ShowRunning; ShowUnpinned = o.ShowUnpinned; ActivateRunning = o.ActivateRunning; Preview = o.Preview;
             AutoHide = o.AutoHide; ShowDelay = o.ShowDelay; HideDelay = o.HideDelay;
-            HideOnFullscreen = o.HideOnFullscreen; Locked = o.Locked; Animate = o.Animate;
+            HideOnFullscreen = o.HideOnFullscreen; Locked = o.Locked; Animate = o.Animate; Language = o.Language;
             AnimSpeed = o.AnimSpeed; AlwaysOnTop = o.AlwaysOnTop; RaiseOnHover = o.RaiseOnHover;
             HotkeyModifiers = o.HotkeyModifiers; HotkeyKey = o.HotkeyKey;
             FirstRun = o.FirstRun; UpdateCheck = o.UpdateCheck; AutoInstall = o.AutoInstall; KeepOldTask = o.KeepOldTask; LastUpdateCheck = o.LastUpdateCheck; NavPinned = o.NavPinned;
@@ -263,6 +284,8 @@ namespace DockPilot
             s.HideOnFullscreen = Ini.GetBool(v, "VollbildAusblenden", s.HideOnFullscreen);
             s.Locked = Ini.GetBool(v, "Gesperrt", s.Locked);
             s.Animate = Ini.GetBool(v, "Animation", s.Animate);
+            string language;
+            if (v.TryGetValue("Sprache", out language)) s.Language = Ui.ParseLanguage(language);
             s.AnimSpeed = Ini.GetInt(v, "AnimationTempo", s.AnimSpeed, 0, 2);
             s.AlwaysOnTop = Ini.GetBool(v, "ImmerImVordergrund", s.AlwaysOnTop);
             s.RaiseOnHover = Ini.GetBool(v, "MausHoltNachVorne", s.RaiseOnHover);
@@ -381,6 +404,7 @@ namespace DockPilot
             sb.AppendLine("VollbildAusblenden=" + B(HideOnFullscreen));
             sb.AppendLine("Gesperrt=" + B(Locked));
             sb.AppendLine("Animation=" + B(Animate));
+            sb.AppendLine("Sprache=" + Ui.LanguageKey(Language));
             sb.AppendLine("; 0 = schnell, 1 = normal, 2 = langsam");
             sb.AppendLine("AnimationTempo=" + AnimSpeed);
             sb.AppendLine("; Zusatztasten: 1 = Alt, 2 = Strg, 4 = Umschalt, 8 = Windows (addiert); Taste als virtueller Tastencode, 0 = aus");

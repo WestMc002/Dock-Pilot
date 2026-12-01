@@ -36,7 +36,7 @@ namespace DockPilot
             using (Graphics g = CreateGraphics()) _sc = g.DpiX / 96f;
             _p = Theme.Current;
             AutoScaleMode = AutoScaleMode.None;
-            Text = "Sicherung wiederherstellen";
+            Text = Ui.Get(TextId.RestoreBackup);
             FormBorderStyle = FormBorderStyle.Sizable;
             SizeGripStyle = SizeGripStyle.Hide;
             MaximizeBox = false;
@@ -56,24 +56,24 @@ namespace DockPilot
                 {
                     if (it.IsSeparator) continue;
                     Row r = new Row();
-                    r.Title = it.Title.Length > 0 ? it.Title : "(ohne Name)";
+                    r.Title = it.Title.Length > 0 ? it.Title : Ui.Get(TextId.NoName);
                     string where = several ? "Dock " + dock.Key + " · " : "";
-                    if (it.Kind == ItemKind.Ordnermenue) r.Detail = where + "Ordnermenü: " + it.Folder;
+                    if (it.Kind == ItemKind.Ordnermenue) r.Detail = where + Ui.Get(TextId.FolderMenuDetail, it.Folder);
                     else r.Detail = where + (it.Command + (it.Arguments.Length > 0 ? " " + it.Arguments : ""));
-                    if (it.Kind == ItemKind.Programm && it.RunAsAdmin) r.Admin = "Als Administrator";
+                    if (it.Kind == ItemKind.Programm && it.RunAsAdmin) r.Admin = Ui.Get(TextId.AsAdmin);
                     if (it.HotkeyKey > 0) r.Hotkey = ComboHotkeyBox.Describe(it.HotkeyModifiers, it.HotkeyKey);
-                    if (Backup.UsesNetwork(it, true)) r.Network = "Netzwerk";
+                    if (Backup.UsesNetwork(it, true)) r.Network = Ui.Get(TextId.Network);
                     _rows.Add(r);
                 }
 
             int w = S(600), x = S(24), inner = w - 2 * x, y = S(20);
-            Label head = MakeLabel("Die Sicherung ersetzt alle Einträge und Einstellungen von Dock Pilot. Bitte prüfen Sie die Einträge:", Font, _p.Text);
+            Label head = MakeLabel(Ui.Get(TextId.BackupHead), Font, _p.Text);
             head.Bounds = new Rectangle(x, y, inner, S(44));
             Controls.Add(head);
             y += S(46);
             int entries = content.EntryCount;
-            string info = Path.GetFileName(file) + " · " + entries + (entries == 1 ? " Eintrag" : " Einträge") +
-                          (several ? " in " + content.Docks.Count + " Docks" : "");
+            string info = Path.GetFileName(file) + " · " + Ui.Items(entries) +
+                          (several ? Ui.Get(TextId.InDocks, content.Docks.Count) : "");
             Label sub = MakeLabel(info, _small, _p.SubText);
             sub.AutoEllipsis = true;
             sub.Bounds = new Rectangle(x, y, inner, S(22));
@@ -98,7 +98,7 @@ namespace DockPilot
             list.IntegralHeight = false;
             list.SelectionMode = SelectionMode.None;
             list.Dock = DockStyle.Fill;
-            if (_rows.Count == 0) list.Items.Add(new Row { Title = "Keine Einträge", Detail = "" });
+            if (_rows.Count == 0) list.Items.Add(new Row { Title = Ui.Get(TextId.NoItems), Detail = "" });
             else foreach (Row r in _rows) list.Items.Add(r);
             list.DrawItem += DrawRow;
             list.HandleCreated += delegate { if (_p.Dark) try { SetWindowTheme(list.Handle, "DarkMode_Explorer", null); } catch { } };
@@ -108,26 +108,26 @@ namespace DockPilot
 
             // Schalter: „Als Administrator“ und Tastenkürzel nur auf ausdrücklichen Wunsch übernehmen
             int admins = content.AdminCount, keys = content.HotkeyCount, nets = content.NetworkCount;
-            _admin = AddToggle("„Als Administrator“ übernehmen (" + admins + (admins == 1 ? " Eintrag)" : " Einträge)"), x, inner, ref y, admins > 0);
+            _admin = AddToggle(Ui.Get(TextId.TakeAdmin, Ui.Items(admins)), x, inner, ref y, admins > 0);
             bool dockKey = content.DockHotkeyKey > 0;
-            string keyText = "Tastenkürzel übernehmen (";
-            if (keys > 0) keyText += keys + (keys == 1 ? " Eintrag" : " Einträge") + (dockKey ? ", " : "");
-            if (dockKey) keyText += "Dock: " + ComboHotkeyBox.Describe(content.DockHotkeyModifiers, content.DockHotkeyKey);
-            _hotkeys = AddToggle(keyText + ")", x, inner, ref y, keys > 0 || dockKey);
-            _network = AddToggle("Einträge mit Netzwerkpfaden übernehmen (" + nets + (nets == 1 ? " Eintrag)" : " Einträge)"), x, inner, ref y, nets > 0);
+            string keyText = "";
+            if (keys > 0) keyText += Ui.Items(keys) + (dockKey ? ", " : "");
+            if (dockKey) keyText += Ui.Get(TextId.DockHotkey, ComboHotkeyBox.Describe(content.DockHotkeyModifiers, content.DockHotkeyKey));
+            _hotkeys = AddToggle(Ui.Get(TextId.TakeHotkeys, keyText), x, inner, ref y, keys > 0 || dockKey);
+            _network = AddToggle(Ui.Get(TextId.TakeNetwork, Ui.Items(nets)), x, inner, ref y, nets > 0);
             if (admins > 0 || keys > 0 || dockKey || nets > 0 || content.SkippedIcons > 0)
             {
                 // nur nennen, was in dieser Sicherung tatsächlich vorkommt
                 List<string> off = new List<string>();
-                if (admins > 0) off.Add("Einträge mit „Als Administrator“ kommen ohne Administratorrechte");
-                if (keys > 0) off.Add("Einträge mit Tastenkürzel kommen ohne Kürzel");
-                if (dockKey) off.Add("das Tastenkürzel des Docks bleibt wie auf diesem PC");
-                if (nets > 0) off.Add("Einträge mit Netzwerkpfaden fehlen ganz (ein Symbol von einem Netzwerkpfad wird nur entfernt)");
+                if (admins > 0) off.Add(Ui.Get(TextId.OffAdmin));
+                if (keys > 0) off.Add(Ui.Get(TextId.OffHotkeys));
+                if (dockKey) off.Add(Ui.Get(TextId.OffDockHotkey));
+                if (nets > 0) off.Add(Ui.Get(TextId.OffNetwork));
                 string hint = off.Count > 0
-                    ? "Ausgeschaltet: " + string.Join("; ", off.ToArray()) + ". Einschalten nur bei Sicherungen, denen Sie vertrauen."
+                    ? Ui.Get(TextId.SwitchedOff, string.Join("; ", off.ToArray()))
                     : "";
                 if (content.SkippedIcons > 0)
-                    hint += (hint.Length > 0 ? " " : "") + content.SkippedIcons + (content.SkippedIcons == 1 ? " Datei im Symbolordner ist kein Bild und wird" : " Dateien im Symbolordner sind keine Bilder und werden") + " nicht übernommen.";
+                    hint += (hint.Length > 0 ? " " : "") + (content.SkippedIcons == 1 ? Ui.Get(TextId.SkippedIconOne) : Ui.Get(TextId.SkippedIcons, content.SkippedIcons));
                 Label h = MakeLabel(hint, _small, _p.SubText);
                 Size need = TextRenderer.MeasureText(hint, _small, new Size(inner, 1000), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
                 h.Bounds = new Rectangle(x, y, inner, need.Height + S(4));
@@ -137,13 +137,13 @@ namespace DockPilot
             y += S(12);
 
             ModernButton ok = new ModernButton();
-            ok.Text = "Wiederherstellen";
+            ok.Text = Ui.Get(TextId.Restore);
             ok.Primary = true;
             ok.Bounds = new Rectangle(x + inner - S(150), y, S(150), S(34));
             ok.Click += delegate { DialogResult = DialogResult.OK; Close(); };
             Controls.Add(ok);
             ModernButton cancel = new ModernButton();
-            cancel.Text = "Abbrechen";
+            cancel.Text = Ui.Get(TextId.Cancel);
             cancel.Bounds = new Rectangle(ok.Left - S(10) - S(120), y, S(120), S(34));
             cancel.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
             Controls.Add(cancel);

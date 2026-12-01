@@ -231,7 +231,7 @@ namespace DockPilot
                 {
                     Slot s = _slots[labelIndex];
                     string text = !(_extDrag && _dropOnto >= 0) ? s.Item.Title
-                        : s.Item.Kind == ItemKind.Ordnermenue ? "In " + s.Item.Title + " ablegen" : "Öffnen mit " + s.Item.Title;
+                        : s.Item.Kind == ItemKind.Ordnermenue ? Ui.Get(TextId.DropInto, s.Item.Title) : Ui.Get(TextId.OpenWith, s.Item.Title);
                     if (!string.IsNullOrEmpty(text))
                         DrawLabel(g, text, s.Pos + s.Size / 2f, a0 + _padA + s.Size + Bounce(s) + Hop(s) + _labelGap, dark);
                 }

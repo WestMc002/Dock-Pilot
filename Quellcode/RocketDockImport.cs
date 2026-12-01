@@ -50,8 +50,8 @@ namespace DockPilot
             string found = Find();
             using (OpenFileDialog dlg = new OpenFileDialog())
             {
-                dlg.Title = "Settings.ini von RocketDock auswählen";
-                dlg.Filter = "RocketDock-Einstellungen (Settings.ini)|Settings.ini|INI-Dateien|*.ini";
+                dlg.Title = Ui.Get(TextId.ChooseRocketDockIni);
+                dlg.Filter = Ui.Get(TextId.RocketDockFilter);
                 if (found != null)
                 {
                     dlg.InitialDirectory = Path.GetDirectoryName(found);
@@ -67,7 +67,7 @@ namespace DockPilot
             string root = Path.GetDirectoryName(settingsIni);
             Encoding ansi = Encoding.Default; // RocketDock schreibt in der Windows-Codepage (BOM wird erkannt)
             List<KeyValuePair<string, Dictionary<string, string>>> sections = Ini.ReadSections(settingsIni, ansi);
-            if (sections == null) throw new Exception("Die Datei konnte nicht gelesen werden.");
+            if (sections == null) throw new Exception(Ui.Get(TextId.FileUnreadable));
 
             Dictionary<string, string> general = null, icons = null;
             foreach (KeyValuePair<string, Dictionary<string, string>> s in sections)
@@ -75,9 +75,7 @@ namespace DockPilot
                 if (s.Key.Equals("Software\\RocketDock", StringComparison.OrdinalIgnoreCase)) general = s.Value;
                 else if (s.Key.Equals("Software\\RocketDock\\Icons", StringComparison.OrdinalIgnoreCase)) icons = s.Value;
             }
-            if (icons == null) throw new Exception("In der Datei stehen keine RocketDock-Einträge (Abschnitt [Software\\RocketDock\\Icons] fehlt).\n\n" +
-                "Speichert RocketDock seine Einstellungen in der Registry, bitte in RocketDock unter Einstellungen › Allgemein " +
-                "„Einstellungen in der Settings.ini speichern“ wählen.");
+            if (icons == null) throw new Exception(Ui.Get(TextId.NoRocketDockItems));
 
             // Ordnermenüs (KkMenu): Nummer des Menüs je Docklet und die Menüs selbst
             Dictionary<int, Dictionary<string, string>> docklets = new Dictionary<int, Dictionary<string, string>>();
@@ -135,13 +133,13 @@ namespace DockPilot
             Dictionary<string, string> d;
             if (docklet.IndexOf("kkmenu", StringComparison.OrdinalIgnoreCase) < 0 || !docklets.TryGetValue(index, out d))
             {
-                res.Notes.Add("„" + title + "“ (Docklet " + Path.GetFileName(docklet) + ") wurde übersprungen.");
+                res.Notes.Add(Ui.Get(TextId.NoteDockletSkipped, title, Path.GetFileName(docklet)));
                 return null;
             }
             int mi = Ini.GetInt(d, "KkMenuIndex", -1, -1, 10000);
             if (mi < 0 || mi >= menus.Count)
             {
-                res.Notes.Add("Ordnermenü „" + title + "“: Menü nicht gefunden, übersprungen.");
+                res.Notes.Add(Ui.Get(TextId.NoteMenuMissing, title));
                 return null;
             }
             // Abschnitt: Name*KKPIDL::<Hex>**Sort By Name*Hide Hidden*Show Files Only
@@ -159,7 +157,7 @@ namespace DockPilot
             it.FilesOnly = opts.Contains("show files only");
             it.FoldersFirst = !it.FilesOnly;
             it.Icon = IconSpec(Ini.Get(d, "KkMenuIconFileName", ""), "", root, res);
-            if (!Directory.Exists(folder)) res.Notes.Add("Ordnermenü „" + it.Title + "“: Ordner nicht gefunden (" + folder + ").");
+            if (!Directory.Exists(folder)) res.Notes.Add(Ui.Get(TextId.NoteFolderMissing, it.Title, folder));
             return it;
         }
 
@@ -219,7 +217,7 @@ namespace DockPilot
             s.Edge = (DockEdge)Ini.GetInt(v, "Side", (int)s.Edge, 0, 3);
             int mon = Ini.GetInt(v, "Monitor", -1, -1, 16);
             if (mon >= 0 && mon < Screen.AllScreens.Length) s.Monitor = mon;
-            else if (mon >= 0) res.Notes.Add("Bildschirm " + (mon + 1) + " aus RocketDock gibt es nicht – das Dock steht auf dem Hauptbildschirm.");
+            else if (mon >= 0) res.Notes.Add(Ui.Get(TextId.NoteMonitorMissing, mon + 1));
 
             int mods, key;
             if (ParseHotkey(Ini.Get(v, "HotKey-Toggle", ""), out mods, out key))

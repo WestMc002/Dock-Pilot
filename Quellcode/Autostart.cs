@@ -92,7 +92,7 @@ namespace DockPilot
             try
             {
                 Type type = Type.GetTypeFromProgID("Schedule.Service");
-                if (type == null) return OldTask.Failed("Aufgabenplanung nicht verfügbar.");
+                if (type == null) return OldTask.Failed(Ui.Get(TextId.TaskSchedulerMissing));
                 service = Activator.CreateInstance(type);
                 Call(service, "Connect");
                 object folder = Call(service, "GetFolder", "\\");
@@ -122,7 +122,7 @@ namespace DockPilot
                         info.Commands.Add(string.IsNullOrEmpty(args) ? path : path + " " + args);
                         info.Paths.Add(path);
                     }
-                    else info.Commands.Add("(andere Aktion, Typ " + kind + ")");
+                    else info.Commands.Add(Ui.Get(TextId.OtherAction, kind));
                 }
                 // Vergleichswert über die vollständige Aufgabendefinition (XML: Aktionen mit Arbeitsverzeichnis,
                 // Trigger, Benutzer, Ausführungsebene, Einstellungen)
@@ -261,7 +261,7 @@ namespace DockPilot
         public static OldTask Failed(string error)
         {
             OldTask t = new OldTask();
-            t.Error = string.IsNullOrEmpty(error) ? "Unbekannter Fehler." : error;
+            t.Error = string.IsNullOrEmpty(error) ? Ui.Get(TextId.UnknownError) : error;
             return t;
         }
     }

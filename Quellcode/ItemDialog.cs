@@ -43,7 +43,7 @@ namespace DockPilot
             _icon = item.Icon ?? "";
             using (Graphics g = CreateGraphics()) _sc = g.DpiX / 96f;
             AutoScaleMode = AutoScaleMode.None;
-            Text = AppInfo.Name + " – Eigenschaften";
+            Text = Ui.Get(TextId.PropertiesTitle);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             FormBorderStyle = FormBorderStyle.Sizable;
             SizeGripStyle = SizeGripStyle.Hide;
@@ -71,33 +71,33 @@ namespace DockPilot
             Controls.Add(_card);
 
             int x = S(150), w = S(512) - S(150) - S(18);
-            _kind = Choice(new[] { "Programm, Datei oder Ordner", "Ordnermenü" });
-            Row("Art", _kind, x, S(18), w);
+            _kind = Choice(new[] { Ui.Get(TextId.KindProgram), Ui.Get(TextId.KindFolderMenu) });
+            Row(Ui.Get(TextId.Kind), _kind, x, S(18), w);
             _name = Field();
-            Row("Name", _name, x, S(60), w);
+            Row(Ui.Get(TextId.NameLabel), _name, x, S(60), w);
 
             // Programm
             _target = Field();
             ModernButton browse = SmallButton("…");
             browse.Click += delegate { BrowseTarget(); };
-            Label lt = Row("Ziel", _target, x, S(102), w - S(40));
+            Label lt = Row(Ui.Get(TextId.Target), _target, x, S(102), w - S(40));
             Place(browse, x + w - S(32), S(102));
             _args = Field();
-            Label la = Row("Parameter", _args, x, S(144), w);
+            Label la = Row(Ui.Get(TextId.Arguments), _args, x, S(144), w);
             _dir = Field();
             ModernButton browseDir = SmallButton("…");
             browseDir.Click += delegate
             {
-                string f = FolderPicker.Pick(this, "Arbeitsordner wählen", IconLoader.Expand(_dir.Text));
+                string f = FolderPicker.Pick(this, Ui.Get(TextId.ChooseWorkDir), IconLoader.Expand(_dir.Text));
                 if (f != null) _dir.Text = f;
             };
-            Label ld = Row("Ausführen in", _dir, x, S(186), w - S(40));
+            Label ld = Row(Ui.Get(TextId.RunIn), _dir, x, S(186), w - S(40));
             Place(browseDir, x + w - S(32), S(186));
-            _window = Choice(new[] { "Normal", "Minimiert", "Maximiert" });
-            Label lw = Row("Fenster", _window, x, S(228), S(180));
+            _window = Choice(new[] { Ui.Get(TextId.RowsNormal), Ui.Get(TextId.Minimized), Ui.Get(TextId.Maximized) });
+            Label lw = Row(Ui.Get(TextId.WindowLabel), _window, x, S(228), S(180));
             _admin = new ToggleSwitch();
             _admin.Size = new Size(S(44), S(22));
-            Label lad = Row("Als Administrator", _admin, x + w - S(44), S(270), S(44));
+            Label lad = Row(Ui.Get(TextId.AsAdmin), _admin, x + w - S(44), S(270), S(44));
             _programRows = new Control[] { lt, _target, browse, la, _args, ld, _dir, browseDir, lw, _window, lad, _admin };
 
             // Ordnermenü
@@ -105,39 +105,39 @@ namespace DockPilot
             ModernButton browseFolder = SmallButton("…");
             browseFolder.Click += delegate
             {
-                string f = FolderPicker.Pick(this, "Ordner für das Ordnermenü wählen", IconLoader.Expand(_folder.Text));
+                string f = FolderPicker.Pick(this, Ui.Get(TextId.ChooseMenuFolder), IconLoader.Expand(_folder.Text));
                 if (f != null) { _folder.Text = f; if (_name.Text.Trim().Length == 0) _name.Text = Path.GetFileName(f.TrimEnd('\\')); }
             };
-            Label lf = Row("Ordner", _folder, x, S(102), w - S(40));
+            Label lf = Row(Ui.Get(TextId.FolderLabel), _folder, x, S(102), w - S(40));
             Place(browseFolder, x + w - S(32), S(102));
-            _sort = Choice(new[] { "Name (A–Z)", "Name (Z–A)", "Neueste zuerst", "Älteste zuerst", "Eigene Reihenfolge" });
-            Label ls = Row("Sortierung", _sort, x, S(144), S(220));
+            _sort = Choice(new[] { Ui.Get(TextId.SortAZ), Ui.Get(TextId.SortZA), Ui.Get(TextId.SortNewest), Ui.Get(TextId.SortOldest), Ui.Get(TextId.SortCustom) });
+            Label ls = Row(Ui.Get(TextId.Sorting), _sort, x, S(144), S(220));
             ToolTip tip = new ModernToolTip();
             // Hinweis: Reihenfolge im offenen Menü per Ziehen ändern (stellt die Sortierung auf „Eigene Reihenfolge“)
-            tip.SetToolTip(ls, "Einträge lassen sich im offenen Ordnermenü mit der Maus an eine andere Stelle ziehen –\ndie Sortierung wechselt dann auf „Eigene Reihenfolge“ (nicht bei „Einträge sperren“).");
+            tip.SetToolTip(ls, Ui.Get(TextId.TipSorting));
             _exclude = Field();
-            Label lex = Row("Ausschließen", _exclude, x, S(186), w);
-            tip.SetToolTip(lex, "Diese Dateien und Ordner nicht anzeigen. Mehrere Muster mit „;“ trennen,\n* steht für beliebig viele Zeichen, ? für eines – z. B. „*.tmp; *.bak; Alt*“.");
+            Label lex = Row(Ui.Get(TextId.Exclude), _exclude, x, S(186), w);
+            tip.SetToolTip(lex, Ui.Get(TextId.TipExclude));
             _foldersFirst = new ToggleSwitch();
             _foldersFirst.Size = new Size(S(44), S(22));
-            Label lff = Row("Unterordner zuerst", _foldersFirst, x + w - S(44), S(228), S(44));
+            Label lff = Row(Ui.Get(TextId.FoldersFirst), _foldersFirst, x + w - S(44), S(228), S(44));
             _filesOnly = new ToggleSwitch();
             _filesOnly.Size = new Size(S(44), S(22));
-            Label lfo = Row("Nur Dateien (ohne Unterordner)", _filesOnly, x + w - S(44), S(270), S(44));
+            Label lfo = Row(Ui.Get(TextId.FilesOnly), _filesOnly, x + w - S(44), S(270), S(44));
             _hideEmpty = new ToggleSwitch();
             _hideEmpty.Size = new Size(S(44), S(22));
-            Label lhe = Row("Leere Unterordner ausblenden", _hideEmpty, x + w - S(44), S(312), S(44));
+            Label lhe = Row(Ui.Get(TextId.HideEmpty), _hideEmpty, x + w - S(44), S(312), S(44));
             _hoverOpen = new ToggleSwitch();
             _hoverOpen.Size = new Size(S(44), S(22));
-            Label lho = Row("Beim Überfahren öffnen", _hoverOpen, x + w - S(44), S(354), S(44));
-            tip.SetToolTip(lho, "Das Ordnermenü öffnet sich schon, wenn die Maus kurz auf dem Symbol verweilt – ohne Klick.");
+            Label lho = Row(Ui.Get(TextId.OpenOnHover), _hoverOpen, x + w - S(44), S(354), S(44));
+            tip.SetToolTip(lho, Ui.Get(TextId.TipOpenOnHover));
             _menuRows = new Control[] { lf, _folder, browseFolder, ls, _sort, lex, _exclude, lff, _foldersFirst, lfo, _filesOnly, lhe, _hideEmpty, lho, _hoverOpen };
 
             // eigenes Tastenkürzel (für beide Arten)
             _hotkey = new ComboHotkeyBox();
             _hotkey.Size = new Size(S(200), S(32));
-            Label lhk = Row("Tastenkürzel", _hotkey, x, S(316), S(200));
-            Label hotkeyHint = MakeLabel("gilt systemweit", true); // kurz: daneben ist nur wenig Platz
+            Label lhk = Row(Ui.Get(TextId.Hotkey), _hotkey, x, S(316), S(200));
+            Label hotkeyHint = MakeLabel(Ui.Get(TextId.Systemwide), true); // kurz: daneben ist nur wenig Platz
             hotkeyHint.Location = new Point(x + S(212), S(316) + (S(32) - hotkeyHint.PreferredHeight) / 2);
             _card.Controls.Add(hotkeyHint);
 
@@ -146,20 +146,20 @@ namespace DockPilot
             _iconBox.SizeMode = PictureBoxSizeMode.Zoom;
             _iconBox.Bounds = new Rectangle(x, S(364), S(64), S(64));
             _card.Controls.Add(_iconBox);
-            Label li = MakeLabel("Symbol", false);
+            Label li = MakeLabel(Ui.Get(TextId.IconLabel), false);
             li.Location = new Point(S(18), S(364) + (S(64) - li.PreferredHeight) / 2);
             _card.Controls.Add(li);
             ModernButton change = new ModernButton();
-            change.Text = "Ändern …";
+            change.Text = Ui.Get(TextId.ChangeDots);
             change.Bounds = new Rectangle(x + S(80), S(364), S(124), S(32));
             change.Click += delegate { ChangeIcon(change); };
             _card.Controls.Add(change);
             ModernButton reset = new ModernButton();
-            reset.Text = "Standard";
+            reset.Text = Ui.Get(TextId.StandardButton);
             reset.Bounds = new Rectangle(x + S(80) + S(132), S(364), S(110), S(32));
             reset.Click += delegate { _icon = ""; UpdatePreview(); };
             _card.Controls.Add(reset);
-            Label hint = MakeLabel("Standard = Symbol des Ziels", true);
+            Label hint = MakeLabel(Ui.Get(TextId.IconHint), true);
             hint.Location = new Point(x + S(80), S(404));
             _card.Controls.Add(hint);
             // Tastenkürzel und Symbol rücken beim Ordnermenü (mehr Zeilen) nach unten
@@ -170,16 +170,16 @@ namespace DockPilot
             _target.Leave += delegate { UpdatePreview(); };
             _folder.Leave += delegate { UpdatePreview(); };
 
-            // Knöpfe: "Abbrechen" links, "Speichern" rechts, links davon die Fehlerzeile
+            // Knöpfe: Ui.Get(TextId.Cancel) links, Ui.Get(TextId.Save) rechts, links davon die Fehlerzeile
             int by = S(512);
             _btnSave = new ModernButton();
-            _btnSave.Text = "Speichern";
+            _btnSave.Text = Ui.Get(TextId.Save);
             _btnSave.Primary = true;
             _btnSave.Bounds = new Rectangle(S(536) - S(120), by, S(120), S(34));
             _btnSave.Click += delegate { SaveAndClose(); };
             Controls.Add(_btnSave);
             _btnCancel = new ModernButton();
-            _btnCancel.Text = "Abbrechen";
+            _btnCancel.Text = Ui.Get(TextId.Cancel);
             _btnCancel.Bounds = new Rectangle(_btnSave.Left - S(10) - S(120), by, S(120), S(34));
             _btnCancel.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
             Controls.Add(_btnCancel);
@@ -324,8 +324,8 @@ namespace DockPilot
         {
             using (OpenFileDialog dlg = new OpenFileDialog())
             {
-                dlg.Title = "Ziel auswählen";
-                dlg.Filter = "Programme und Verknüpfungen|*.exe;*.lnk;*.bat;*.cmd;*.url;*.msc|Alle Dateien|*.*";
+                dlg.Title = Ui.Get(TextId.ChooseTarget);
+                dlg.Filter = Ui.Get(TextId.AddProgramFilter);
                 dlg.DereferenceLinks = false;
                 string cur = IconLoader.Expand(_target.Text);
                 try { if (File.Exists(cur)) { dlg.InitialDirectory = Path.GetDirectoryName(cur); dlg.FileName = Path.GetFileName(cur); } } catch { }
@@ -343,17 +343,17 @@ namespace DockPilot
         private void ChangeIcon(Control anchor)
         {
             MenuBuilder mb = new MenuBuilder();
-            mb.Menu.Items.Add(mb.Item("Bilddatei (PNG, ICO) …", '', delegate
+            mb.Menu.Items.Add(mb.Item(Ui.Get(TextId.ImageFileDots), '', delegate
             {
                 using (OpenFileDialog dlg = new OpenFileDialog())
                 {
-                    dlg.Title = "Symbol auswählen";
-                    dlg.Filter = "Bilder und Symbole|*.png;*.ico;*.jpg;*.jpeg;*.bmp;*.gif|Alle Dateien|*.*";
+                    dlg.Title = Ui.Get(TextId.ChooseIcon);
+                    dlg.Filter = Ui.Get(TextId.ImageFilter);
                     if (Directory.Exists(Settings.IconDirectory)) dlg.InitialDirectory = Settings.IconDirectory;
                     if (dlg.ShowDialog(this) == DialogResult.OK) { _icon = dlg.FileName; UpdatePreview(); }
                 }
             }));
-            mb.Menu.Items.Add(mb.Item("Aus Programm oder DLL …", '', delegate
+            mb.Menu.Items.Add(mb.Item(Ui.Get(TextId.FromProgramDots), '', delegate
             {
                 int idx = 0;
                 string file = _icon.Length > 0 ? IconLoader.SplitSpec(_icon, out idx) : IconLoader.Expand(_target.Text);
@@ -372,13 +372,13 @@ namespace DockPilot
         {
             _error.Text = "";
             DockItem it = Current();
-            if (it.Title.Length == 0) { _error.Text = "Bitte einen Namen eingeben."; _name.Focus(); return; }
-            if (it.Kind == ItemKind.Programm && it.Command.Length == 0) { _error.Text = "Bitte ein Ziel eingeben."; _target.Focus(); return; }
-            if (it.Kind == ItemKind.Ordnermenue && it.Folder.Length == 0) { _error.Text = "Bitte einen Ordner wählen."; return; }
+            if (it.Title.Length == 0) { _error.Text = Ui.Get(TextId.EnterName); _name.Focus(); return; }
+            if (it.Kind == ItemKind.Programm && it.Command.Length == 0) { _error.Text = Ui.Get(TextId.EnterTarget); _target.Focus(); return; }
+            if (it.Kind == ItemKind.Ordnermenue && it.Folder.Length == 0) { _error.Text = Ui.Get(TextId.ChooseFolderPlease); return; }
             bool newHotkey = it.HotkeyKey > 0 && (it.HotkeyKey != _item.HotkeyKey || it.HotkeyModifiers != _item.HotkeyModifiers);
             if (newHotkey && TestHotkey != null && !TestHotkey(it.HotkeyModifiers, it.HotkeyKey))
             {
-                _error.Text = "Das Tastenkürzel ist schon vergeben.";
+                _error.Text = Ui.Get(TextId.HotkeyTaken);
                 return;
             }
             _item.HotkeyModifiers = it.HotkeyModifiers; _item.HotkeyKey = it.HotkeyKey;

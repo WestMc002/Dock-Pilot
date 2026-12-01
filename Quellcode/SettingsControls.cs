@@ -79,10 +79,10 @@ namespace DockPilot
             _sc = scale;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                      ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
-            Install.Text = "Jetzt aktualisieren";
+            Install.Text = Ui.Get(TextId.UpdateNow);
             Install.Primary = true;
-            Page.Text = "Release-Seite";
-            Later.Text = "Später";
+            Page.Text = Ui.Get(TextId.ReleasePage);
+            Later.Text = Ui.Get(TextId.Later);
             Install.Size = new Size(S(150), S(32));
             Page.Size = new Size(S(116), S(32));
             Later.Size = new Size(S(80), S(32));

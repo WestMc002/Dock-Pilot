@@ -160,12 +160,12 @@ namespace DockPilot
 
         public static string Describe(int mods, int key)
         {
-            if (key <= 0) return "Kein Tastenkürzel";
+            if (key <= 0) return Ui.Get(TextId.NoShortcut);
             StringBuilder sb = new StringBuilder();
             if ((mods & ModWin) != 0) sb.Append("Win + ");
-            if ((mods & ModControl) != 0) sb.Append("Strg + ");
+            if ((mods & ModControl) != 0) sb.Append(Ui.Get(TextId.KeyCtrlPlus));
             if ((mods & ModAlt) != 0) sb.Append("Alt + ");
-            if ((mods & ModShift) != 0) sb.Append("Umschalt + ");
+            if ((mods & ModShift) != 0) sb.Append(Ui.Get(TextId.KeyShiftPlus));
             sb.Append(KeyNames.Get(key));
             return sb.ToString();
         }
@@ -238,7 +238,7 @@ namespace DockPilot
                 Color border = _capturing ? Theme.Accent : (Focused ? Theme.Blend(p.InputBorder, Theme.Accent, 0.5f) : p.InputBorder);
                 using (Pen pen = new Pen(border, _capturing ? 2f * sc : 1f)) g.DrawPath(pen, path);
             }
-            string text = _capturing ? "Tasten drücken …" : Describe(_mods, _key);
+            string text = _capturing ? Ui.Get(TextId.PressKeys) : Describe(_mods, _key);
             Color tc = !Enabled ? Theme.WithAlpha(p.SubText, 120) : (_capturing ? Theme.Accent : _key > 0 ? p.Text : p.SubText);
             using (Font f = Theme.UiFont(13.5f * sc, _capturing || _key <= 0 ? FontStyle.Regular : FontStyle.Bold))
                 TextRenderer.DrawText(g, text, f, new Rectangle((int)(6 * sc), 0, Width - (int)(12 * sc), Height), tc,
@@ -350,9 +350,9 @@ namespace DockPilot
             if (h == _hover) return;
             _hover = h;
             Invalidate();
-            string tip = h == HitMenu ? "Navigation aus- bzw. einklappen"
-                : h == HitPin ? (_pinned ? "Navigation lösen (einklappbar)" : "Navigation anpinnen")
-                : h == HitExtras && !Wide ? "Extras"
+            string tip = h == HitMenu ? Ui.Get(TextId.ToggleNavigation)
+                : h == HitPin ? (_pinned ? Ui.Get(TextId.UnpinNavigation) : Ui.Get(TextId.PinNavigation))
+                : h == HitExtras && !Wide ? Ui.Get(TextId.Extras)
                 : h >= 0 && !Wide ? _items[h].Value : null;
             _tip.SetToolTip(this, tip);
         }
@@ -442,7 +442,7 @@ namespace DockPilot
                 int tx = r.X + S(46);
                 if (Wide && r.Right - S(8) - tx > S(20))
                     using (Font f = Theme.UiFont(9.5f * 96f / 72f * _sc, FontStyle.Regular))
-                        TextRenderer.DrawText(g, "Extras", f, new Rectangle(tx, r.Y, r.Right - S(8) - tx, r.Height), p.Text,
+                        TextRenderer.DrawText(g, Ui.Get(TextId.Extras), f, new Rectangle(tx, r.Y, r.Right - S(8) - tx, r.Height), p.Text,
                             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
             }
 

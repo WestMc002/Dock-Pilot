@@ -1,0 +1,265 @@
+Dock Pilot 1  –  Program bar at the screen edge (successor to RocketDock)
+=========================================================================
+
+How it works
+------------
+Dock Pilot shows a bar with programs, folders, websites and folder menus at
+the edge of the screen. A click starts the item. Icons under the mouse grow
+larger, and the name appears next to them.
+
+- If a program is already running, a click brings its window to the front
+  (like the taskbar). If it is already in front, it is minimized. Shift + click
+  or a click with the middle mouse button starts the program once more.
+- Window preview like in the taskbar: if the mouse rests briefly on a running
+  program, its windows appear as thumbnails. A click brings the window to the
+  front, the × (or a middle click) closes it. If a program has several
+  windows, a click on the icon shows the preview as well. If the preview is
+  turned off, a menu with the window titles appears instead.
+- A small line in the accent color marks running programs.
+- After starting, the icon bounces briefly.
+- Mouse wheel on a running program: cycles through its windows.
+- If a window wants attention (it flashes in the taskbar), its icon bounces
+  and the line below it glows orange until the window is activated.
+- Running programs without an item (Settings > Icons > "Show running programs
+  without an item", off at first): like in the taskbar, they appear
+  temporarily at the end of the dock and disappear when they are closed.
+  Right-click > "Keep in dock" turns them into a permanent item.
+- Recent: right-click a program > "Recent" shows the files that were last
+  opened with this program. Dock Pilot reads the jump list Windows keeps for
+  the program. If there is none (e.g. for programs with their own ID such as
+  Office or browsers), it uses the Windows "Recent" list and shows the file
+  types that Windows opens with this program.
+- Recycle Bin: if the Recycle Bin is in the dock, its icon shows whether it
+  is empty or full. Right-click > "Empty Recycle Bin" empties it (Windows asks
+  for confirmation).
+- If Dock Pilot is started a second time, only the dock is shown.
+
+Profiles
+--------
+A profile is a set of items for all docks – similar to several desktops in
+Windows, e.g. "Work" and "Home". The settings (position, appearance,
+behavior) stay the same.
+Right-click the tray icon > "Profile": switch between profiles, create a new
+one (it starts with the items of the current one) or delete the active one
+(the folder goes to the Recycle Bin). The profile "Default" always exists.
+
+With the keyboard
+-----------------
+If the shortcut (Settings > Behavior) shows the dock, it can be operated with
+the keyboard right away:
+    Arrow keys, Tab       next or previous icon
+    Home, End             first or last icon
+    Letter                next item starting with it
+    Enter, Space          start (Shift + Enter: start once more)
+    Menu key, Shift + F10 context menu
+    Esc                   back to the previous window
+A mouse movement or 15 seconds without a key press also end keyboard control;
+the previously active window gets the keyboard back.
+
+Adding and changing items
+-------------------------
+- Drag programs, shortcuts, files and folders from File Explorer into the
+  dock. A blue line shows where the item will land.
+- Drag files onto the middle of a program: the program opens the files.
+- Drag files or programs onto a folder menu: a shortcut to them is created in
+  the folder (shortcuts themselves are copied).
+- And back out again: in an open folder menu, drag an item out of the menu
+  with the mouse. Released over the dock, it becomes a dock item (blue line);
+  released elsewhere (red cross at the mouse), it is just removed. The file in
+  the folder goes to the Recycle Bin and can be restored from there. This does
+  not work with "Lock items".
+  Several at once: mark items with Ctrl + click, then drag one of them out.
+  Subfolders only go to the Recycle Bin after a confirmation. Dragged into the
+  dock, subfolders and real files stay in the folder (the dock item points to
+  them); only shortcuts move.
+- Right-click the dock:
+    Properties …             name, target, parameters, window, icon and an
+                             own shortcut that starts the item from anywhere
+                             or brings its window to the front
+    Remove from dock
+    Add program or file …
+    Add folder menu …        folder as a drop-down menu (replacement for KkMenu)
+    Insert separator
+- Change the order: drag an icon to its new place with the mouse
+  (not when "Lock items" is turned on).
+- Remove: drag an icon out of the dock (it appears with a red cross at the
+  mouse) and release it – like in RocketDock. Dragged back into the dock, it
+  stays. This also does not work with "Lock items".
+- Removed by mistake? Right-click the dock > "Undo remove" brings the last
+  removed item back to its old place (until Dock Pilot is closed). This also
+  applies to shortcuts dragged out of a folder menu and removed – not to
+  subfolders and large files, those are only in the Recycle Bin.
+- When inserting, removing and moving, the icons glide into place (not when
+  animations are turned off).
+
+Folder menus
+------------
+A folder menu shows the contents of a folder as a menu: shortcuts without
+extension, subfolders as submenus, sorted as set in the properties of the
+folder menu: name (A–Z), name (Z–A), newest or oldest first, custom order –
+optionally with subfolders first. Custom order: in the open menu, drag an
+item to the desired place with the mouse (also works in submenus). If "Lock
+items" is turned on, moving in the menu is locked as well. Dock Pilot
+remembers the order, nothing changes in the folder; new shortcuts then appear
+by name. "Open folder" in the context menu (right-click the icon) opens the
+folder itself. Simply put new shortcuts into the folder – they appear the
+next time the menu opens.
+An open folder menu closes when you click elsewhere, press Esc or the mouse
+leaves the menu and the dock for one second. Moving onto another folder menu
+in the dock switches directly to it.
+Appearance and content of the folder menus can be set under Settings >
+Folder menus (applies to all folder menus; the tray and right-click menus keep
+the standard size).
+Per folder menu (right-click > Properties): patterns to exclude (e.g.
+"*.tmp; *.bak"), hide empty subfolders and "Open on hover" - then the menu
+opens as soon as the mouse rests briefly on the icon.
+Typing in the open menu: the selection jumps to the first item starting with
+those letters (otherwise to one containing them). The same letter again jumps
+to the next match, Enter opens it.
+
+Importing from RocketDock
+-------------------------
+On the first start, Dock Pilot asks whether to import the items from
+RocketDock (it looks for Program Files (x86)\RocketDock\Settings.ini). Later:
+Settings > "Import from RocketDock" or right-click the tray icon.
+Imported are all items, separators, folder menus (KkMenu), custom icons
+(copied to the data folder), sizes, position, automatic hiding and the
+shortcut. Afterwards close RocketDock and remove it from autostart.
+
+Settings
+--------
+Click the tray icon or right-click the dock > Settings. The dock shows changes
+immediately as a preview; they are only saved with "Save". "Cancel" or closing
+without saving restores the previous state (the shortcut is only switched when
+saving).
+Choose the pages in the navigation on the left. ☰ collapses and expands it,
+the pin pins it (pinned it stays open, otherwise it collapses again after a
+choice). When not pinned, it also expands when the mouse rests on it briefly
+and collapses again when the mouse leaves. At the bottom, "Tools" opens a menu
+with About, Manual, Error log, Back up and Restore as well as Defaults.
+- Position: screen, edge (top, bottom, left, right), distance, centering
+  (-100 % to 100 %), always on top or windows may cover the dock (then the
+  mouse brings it to the front if desired)
+- More docks: besides the first dock there are up to two more (Dock 2 and
+  Dock 3), e.g. for another screen. Each can be turned on and off and has its
+  own items, screen, edge, distance, centering and icon size. Everything
+  else – effects, labels, behavior – applies to all docks together. A new
+  dock starts with an "Explorer" item; add more by right-click or dragging.
+  Two docks at the same edge of the same screen lie on top of each other –
+  so when turning one on, Dock Pilot suggests a free edge.
+  The shortcut shows and hides all docks; keyboard control and "running
+  programs without an item" only exist in the first dock.
+- Icons: size, spacing between icons, mark running programs, show running
+  programs without an item, window preview, reflection; show shelf (off =
+  icons only), opacity and corner radius of the shelf
+- Zoom: zoom effect, i.e. how the icons under the mouse grow (automatic,
+  bubble, soft bubble, magnifier, lift, pulse, off), size under the mouse, how
+  many neighbors grow along. With bubble, "Shelf keeps its width": the other
+  icons make room by shrinking or overlapping (at least as large or as far
+  visible as set). "Reserve at the ends" makes the shelf a little longer; the
+  bubble uses this space first. "Grow beyond the ends": at the first and last
+  icon, the shelf grows out a little there.
+- Effects: highlight of the icon under the mouse, in addition to the zoom
+  effect (none, glow, base, underline, tint, tilt, wobble, bounce, focus,
+  desaturate) and its strength in percent. Below, a small sample dock shows
+  the zoom effect and highlight immediately.
+- Labels: on/off, font (default: Windows font), font size, bold, color (white,
+  black, like Windows, accent color or custom color), strength and size of
+  the shadow
+- Folder menus: font size (default 9.5 pt), icon size (default 18 px), line
+  spacing, maximum width (longer names with "…"), at most this many items
+  (then scroll), file extensions, hidden files, "Open folder" at the top of
+  the menu, delay for submenus.
+- Behavior: hide automatically (with delay), hide during full screen (games,
+  videos), bring running programs to front, lock items, animations (off,
+  fast, normal, slow), shortcut to show and hide
+- General: start with Windows, import from RocketDock, open the data folder,
+  open the folder with the custom icons. Dock Pilot always starts with Windows
+  with normal rights. If it still finds the task "Dock Pilot" of an earlier
+  version (start with administrator rights), it offers to remove it.
+  Language: Automatic (from the Windows display language: German on a German
+  Windows, otherwise English), Deutsch or English. Takes effect right after
+  "Save". The manual opens in German (Anleitung.txt) or in English
+  (Manual.txt). The error log stays in German.
+
+Custom icons
+------------
+Custom icons without changing every item individually: put pictures (PNG or
+ICO) into the folder "Symbole" (Settings > General > Custom icons). If a
+picture is named like the item in the dock or like its program – e.g.
+"Editor.png" or "notepad.ico" –, it replaces the program icon. An icon chosen
+in the properties takes precedence. New pictures apply after restarting
+Dock Pilot. The icons imported from RocketDock are in the same folder.
+- Tools: back up the docks (active profile) and settings to a file
+  (*.dockpilot) and restore them, e.g. for a second PC. Before restoring,
+  Dock Pilot shows all items of the backup with target and parameters. Items
+  with "As administrator", a shortcut or a network path (\\Server\..., a
+  mapped network drive such as Z: or a redirected folder, e.g. a symbolic
+  link) are highlighted; all of these are only imported if you turn them on
+  there (default: off, items with network paths are then missing). The update
+  switches stay as on this PC. The previous files remain as ".vor-import" in
+  the data folder; if something goes wrong while restoring, the previous state
+  comes back.
+  "Defaults" resets all pages, but only applies after "Save".
+
+If not all icons fit on the screen, Dock Pilot shrinks them automatically.
+
+Data
+----
+%LOCALAPPDATA%\Dock Pilot
+  Dock Pilot.ini   settings
+  Dock.ini         items (one section per item, can also be edited by hand
+                   while Dock Pilot is closed)
+  Dock2.ini, Dock3.ini   items of the other docks
+  Profile\<Name>\  the same files per profile (except "Default")
+  Symbole\         custom icons (imported and assigned by name)
+  Fehler.log       technical details on errors (in German)
+
+Updates
+-------
+Shortly after each start (after about 15 seconds), Dock Pilot silently checks
+GitHub for a new version; if Dock Pilot runs longer, it looks every 6 hours
+(then at most once a day):
+https://github.com/WestMc002/Dock-Pilot/releases
+If there is one, a notification appears in the notification area (clicking it
+starts the update), the tray menu shows "Install update to <version> …" at the
+top and the settings window shows a notice bar at the top. Items and settings
+are kept when updating. In the window "About Dock Pilot", "Updates" shows the
+status and the date of the last check; "Check now" checks immediately. The
+switch "Check automatically" turns the check off.
+
+Update automatically (switch in the window "About Dock Pilot", off by default,
+only together with "Check automatically"): if the check finds a new version,
+it is installed without asking – but only when Dock Pilot is not busy (no
+menu open, no icon being dragged, no unsaved settings, no dialog open);
+otherwise it tries again every 5 minutes. Dock Pilot then restarts by itself,
+in the notification area or with the settings window open if it was open
+before. If Dock Pilot is located under "Program Files", Windows asks for
+administrator rights with every update.
+
+Update security: every update is signed by the publisher. Dock Pilot only
+downloads the release's ZIP file with the expected name and only installs it
+if the signature in the file "Dock-Pilot-<version>.manifest" is valid and the
+checksum (SHA-256) of the ZIP matches it. If the signature is missing or does
+not match, the window "About Dock Pilot" shows "Not signed." or "Signature
+invalid.", and the update is not installed.
+Only "Dock Pilot.exe", "Anleitung.txt" and "Manual.txt" are taken over. With
+the first update to a version with an English manual, Manual.txt is not
+copied yet (the update still runs with the previous version), only with the
+next update; until then Dock Pilot opens the German manual. If administrator
+rights are needed for this, the update runs in a folder that only
+administrators can write to, and Dock Pilot then starts again with normal
+rights. If Dock Pilot itself is running with administrator rights, it
+restarts with normal rights in the same user account for the update and only
+installs once the previous instance has safely ended. If the Windows shell
+belongs to another user account, please start Dock Pilot normally in your own
+account. If the PC demonstrably has no normal rights (User Account Control
+off or the built-in "Administrator" account, e.g. on Windows Server), the
+update runs with administrator rights, but always via the protected folder.
+The files are only replaced after Dock Pilot has closed, each in one step. If
+an update fails, the previous version keeps running; details are in
+Fehler.log. If an update was interrupted (e.g. by a crash), Dock Pilot offers
+to restore the previous version at the next update; if it had not changed
+anything yet, Dock Pilot cleans up silently.
+
+Author: Günther Schoder · www.westmc002.de

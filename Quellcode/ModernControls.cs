@@ -596,7 +596,7 @@ namespace DockPilot
                 using (Pen pen = new Pen(border, _capturing ? 2f * sc : 1f)) g.DrawPath(pen, path);
             }
 
-            string text = _capturing ? "Taste drücken …" : KeyNames.Get(_key);
+            string text = _capturing ? Ui.Get(TextId.PressKey) : KeyNames.Get(_key);
             Color tc = !Enabled ? Theme.WithAlpha(p.SubText, 120) : (_capturing ? Theme.Accent : p.Text);
             using (Font f = Theme.UiFont(13.5f * sc, _capturing ? FontStyle.Regular : FontStyle.Bold))
             using (SolidBrush b = new SolidBrush(tc))

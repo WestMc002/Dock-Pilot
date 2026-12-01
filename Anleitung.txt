@@ -184,6 +184,10 @@ Fehlerprotokoll, Sichern und Wiederherstellen sowie Standardwerte.
   Ordner mit den eigenen Symbolen öffnen. Dock Pilot startet mit Windows immer
   mit normalen Rechten. Findet es noch die Aufgabe "Dock Pilot" einer früheren
   Version (Start mit Administratorrechten), bietet es an, sie zu entfernen.
+  Sprache: Automatisch (nach der Anzeigesprache von Windows: Deutsch bei
+  deutschem Windows, sonst Englisch), Deutsch oder English. Gilt nach
+  "Speichern" sofort. Die Anleitung öffnet sich auf Deutsch (Anleitung.txt)
+  bzw. auf Englisch (Manual.txt). Das Fehlerprotokoll bleibt deutsch.
 
 Eigene Symbole
 --------------
@@ -249,7 +253,10 @@ wenn die Signatur in der Datei "Dock-Pilot-<Version>.manifest" gültig ist und d
 Prüfsumme (SHA-256) des ZIP dazu passt. Fehlt die Signatur oder passt sie nicht,
 steht im Fenster "Info über Dock Pilot" "Nicht signiert." bzw. "Signatur ungültig.",
 und das Update wird nicht installiert.
-Übernommen werden nur "Dock Pilot.exe" und "Anleitung.txt". Ist dafür
+Übernommen werden nur "Dock Pilot.exe", "Anleitung.txt" und "Manual.txt".
+Beim ersten Update auf eine Version mit englischer Anleitung kommt Manual.txt
+noch nicht mit (das Update läuft noch mit der bisherigen Version), erst beim
+nächsten Update; bis dahin öffnet Dock Pilot die deutsche Anleitung. Ist dafür
 Administratorrecht nötig, läuft das Update in einem nur für Administratoren
 beschreibbaren Ordner, und Dock Pilot startet danach wieder mit normalen Rechten.
 Läuft Dock Pilot selbst gerade mit Administratorrechten, startet es sich für das

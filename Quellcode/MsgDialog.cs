@@ -114,22 +114,22 @@ namespace DockPilot
             switch (buttons)
             {
                 case MessageBoxButtons.OKCancel:
-                    AddButton("OK", DialogResult.OK); AddButton("Abbrechen", DialogResult.Cancel);
+                    AddButton(Ui.Get(TextId.Ok), DialogResult.OK); AddButton(Ui.Get(TextId.Cancel), DialogResult.Cancel);
                     _escapeResult = DialogResult.Cancel; break;
                 case MessageBoxButtons.YesNo:
-                    AddButton("Ja", DialogResult.Yes); AddButton("Nein", DialogResult.No);
+                    AddButton(Ui.Get(TextId.Yes), DialogResult.Yes); AddButton(Ui.Get(TextId.No), DialogResult.No);
                     _escapeResult = DialogResult.No; break;
                 case MessageBoxButtons.YesNoCancel:
-                    AddButton("Ja", DialogResult.Yes); AddButton("Nein", DialogResult.No); AddButton("Abbrechen", DialogResult.Cancel);
+                    AddButton(Ui.Get(TextId.Yes), DialogResult.Yes); AddButton(Ui.Get(TextId.No), DialogResult.No); AddButton(Ui.Get(TextId.Cancel), DialogResult.Cancel);
                     _escapeResult = DialogResult.Cancel; break;
                 case MessageBoxButtons.RetryCancel:
-                    AddButton("Wiederholen", DialogResult.Retry); AddButton("Abbrechen", DialogResult.Cancel);
+                    AddButton(Ui.Get(TextId.Retry), DialogResult.Retry); AddButton(Ui.Get(TextId.Cancel), DialogResult.Cancel);
                     _escapeResult = DialogResult.Cancel; break;
                 case MessageBoxButtons.AbortRetryIgnore:
-                    AddButton("Abbrechen", DialogResult.Abort); AddButton("Wiederholen", DialogResult.Retry); AddButton("Ignorieren", DialogResult.Ignore);
+                    AddButton(Ui.Get(TextId.Cancel), DialogResult.Abort); AddButton(Ui.Get(TextId.Retry), DialogResult.Retry); AddButton(Ui.Get(TextId.Ignore), DialogResult.Ignore);
                     _escapeResult = DialogResult.Abort; break;
                 default:
-                    AddButton("OK", DialogResult.OK);
+                    AddButton(Ui.Get(TextId.Ok), DialogResult.OK);
                     _escapeResult = DialogResult.OK; break;
             }
             int index = def == MessageBoxDefaultButton.Button3 ? 2 : def == MessageBoxDefaultButton.Button2 ? 1 : 0;

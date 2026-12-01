@@ -33,6 +33,7 @@ namespace DockPilot
 
         private ChoiceBox _monitor, _edge;
         private Stepper _edgeDist, _offset, _iconSize, _zoomSize, _zoomWidth, _spacing;
+        private ChoiceBox _language;
         private ToggleSwitch _labels, _running, _autoHide, _fullscreen, _activate, _locked, _onTop, _raise, _autostart;
         private ChoiceBox _anim, _zoomMode, _labelColor;
         private ToggleSwitch _reflection, _keepWidth, _edgeGrow, _shelfVisible, _preview, _unpinned;
@@ -118,7 +119,7 @@ namespace DockPilot
             using (Graphics g = CreateGraphics()) _sc = g.DpiX / 96f;
 
             AutoScaleMode = AutoScaleMode.None;
-            Text = "Dock Pilot – Einstellungen";
+            Text = Ui.Get(TextId.SettingsTitle);
             Icon = icon;
             FormBorderStyle = FormBorderStyle.Sizable;
             SizeGripStyle = SizeGripStyle.Hide;
@@ -256,8 +257,8 @@ namespace DockPilot
             show = show && r != null;
             if (show)
             {
-                _bar.Text = "Neue Version " + r.Version;
-                _bar.Detail = "Installiert ist " + AppInfo.Version;
+                _bar.Text = Ui.Get(TextId.NewVersionShort, r.Version);
+                _bar.Detail = Ui.Get(TextId.InstalledIs, AppInfo.Version);
                 _bar.Invalidate();
             }
             if (show == _barShown) return;
@@ -332,6 +333,7 @@ namespace DockPilot
             _activate.Checked = _edit.ActivateRunning;
             _locked.Checked = _edit.Locked;
             _anim.SelectedIndex = _edit.Animate ? 1 + Math.Max(0, Math.Min(2, _edit.AnimSpeed)) : 0;
+            _language.SelectedIndex = _edit.Language == UiLanguage.DE ? 1 : _edit.Language == UiLanguage.EN ? 2 : 0;
             _menuFont.Value = _edit.MenuFontSize;
             _menuIcon.Value = _edit.MenuIconSize;
             _menuRows.SelectedIndex = Math.Max(0, Math.Min(2, _edit.MenuRowSpacing));
@@ -350,6 +352,22 @@ namespace DockPilot
         }
 
         /// <summary>Abhängige Regler: Verzögerungen nur bei automatischem Ausblenden bzw. „Maus holt Dock nach vorne“.</summary>
+        /// <summary>Aktuelle Seite (für das Neuöffnen nach einem Sprachwechsel).</summary>
+        internal int CurrentPage { get { return Math.Max(0, _nav.SelectedIndex); } }
+
+        /// <summary>Seite wählen (nach einem Sprachwechsel).</summary>
+        internal void SelectPage(int index)
+        {
+            if (index >= 0 && index < _pages.Length) _nav.SelectedIndex = index;
+        }
+
+        /// <summary>Schließen ohne Rückfrage (nach dem Speichern, für den Sprachwechsel).</summary>
+        internal void CloseWithoutAsking()
+        {
+            _discard = true;
+            Close();
+        }
+
         private void ShowPage(int index)
         {
             for (int i = 0; i < _pages.Length; i++) _pages[i].Visible = i == index;
@@ -492,6 +510,7 @@ namespace DockPilot
             _edit.ActivateRunning = _activate.Checked;
             _edit.Locked = _locked.Checked;
             _edit.Animate = _anim.SelectedIndex > 0;
+            _edit.Language = _language.SelectedIndex == 1 ? UiLanguage.DE : _language.SelectedIndex == 2 ? UiLanguage.EN : UiLanguage.Auto;
             if (_anim.SelectedIndex > 0) _edit.AnimSpeed = _anim.SelectedIndex - 1;
             _edit.MenuFontSize = _menuFont.Value;
             _edit.MenuIconSize = _menuIcon.Value;
@@ -526,7 +545,7 @@ namespace DockPilot
             // erst prüfen, dann speichern – bei einem Fehler bleibt das Fenster offen
             if (_hotkey.Key > 0 && TestHotkey != null && !TestHotkey(_hotkey.Modifiers, _hotkey.Key))
             {
-                ShowStatus("Das Tastenkürzel nutzt schon ein anderes Programm.", false);
+                ShowStatus(Ui.Get(TextId.HotkeyInUse), false);
                 return;
             }
             ReadValues();
@@ -545,14 +564,14 @@ namespace DockPilot
             if (autoWanted != Autostart.IsEnabled && !Autostart.Set(autoWanted))
             {
                 if (Saved != null) Saved(this, EventArgs.Empty);
-                ShowStatus("Der Autostart konnte nicht geändert werden.", false);
+                ShowStatus(Ui.Get(TextId.AutostartFailed), false);
                 return;
             }
             _autostartLoaded = autoWanted;
             _baseline = Snapshot();
             if (Saved != null) Saved(this, EventArgs.Empty);
             // Fenster bleibt offen (wie Monitor Dimmer), kurze Bestätigung in Grün
-            ShowStatus("Einstellungen gespeichert.", true);
+            ShowStatus(Ui.Get(TextId.Saved), true);
         }
     }
 }

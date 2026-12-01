@@ -67,13 +67,13 @@ namespace DockPilot
             Controls.Add(_error);
 
             ModernButton ok = new ModernButton();
-            ok.Text = "OK";
+            ok.Text = Ui.Get(TextId.Ok);
             ok.Primary = true;
             ok.Bounds = new Rectangle(S(396) - S(110), S(124), S(110), S(34));
             ok.Click += delegate { Accept(); };
             Controls.Add(ok);
             ModernButton cancel = new ModernButton();
-            cancel.Text = "Abbrechen";
+            cancel.Text = Ui.Get(TextId.Cancel);
             cancel.Bounds = new Rectangle(ok.Left - S(10) - S(110), S(124), S(110), S(34));
             cancel.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
             Controls.Add(cancel);
@@ -82,7 +82,7 @@ namespace DockPilot
 
         private void Accept()
         {
-            string err = Value.Length == 0 ? "Bitte einen Namen eingeben." : Check != null ? Check(Value) : null;
+            string err = Value.Length == 0 ? Ui.Get(TextId.EnterName) : Check != null ? Check(Value) : null;
             if (err != null) { _error.Text = err; return; }
             DialogResult = DialogResult.OK;
             Close();

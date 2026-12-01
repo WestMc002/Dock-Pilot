@@ -368,7 +368,7 @@ namespace DockPilot
                     string path = Path.Combine(folder, name + linkExt);
                     for (int n = 2; File.Exists(path); n++) path = Path.Combine(folder, name + " (" + n + ")" + linkExt);
                     if (isLink) File.Copy(f, path);
-                    else if (!ShortcutInfo.Create(path, f)) throw new Exception("Die Verknüpfung auf „" + name + "“ konnte nicht angelegt werden.");
+                    else if (!ShortcutInfo.Create(path, f)) throw new Exception(Ui.Get(TextId.ShortcutFailed, name));
                     done++;
                 }
                 catch (Exception ex) { error = ex.Message; }

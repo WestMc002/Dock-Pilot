@@ -54,7 +54,7 @@ namespace DockPilot
             string err = Shell.Start(it.Command, it.Arguments, it.WorkingDirectory, it.ShowCmd, it.RunAsAdmin);
             if (err != null)
             {
-                MessageBox.Show("„" + it.Title + "“ konnte nicht gestartet werden.\n\n" + err, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(Ui.Get(TextId.StartFailed, it.Title, err), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             if (_s.Animate) s.BounceStart = DateTime.Now;
@@ -277,7 +277,7 @@ namespace DockPilot
                 mb.Menu.Items.Add(item);
             }
             mb.Separator();
-            mb.Menu.Items.Add(mb.Item("Neues Fenster", '\uE710', delegate { Launch(index, true); }));
+            mb.Menu.Items.Add(mb.Item(Ui.Get(TextId.NewWindow), '\uE710', delegate { Launch(index, true); }));
             mb.End();
             ShowAt(mb.Menu, s);
         }
@@ -484,10 +484,10 @@ namespace DockPilot
 
             if (it != null && it.Kind == ItemKind.Programm)
             {
-                GlyphMenuItem open = mb.Item("Öffnen", '', delegate { Launch(index, true); });
+                GlyphMenuItem open = mb.Item(Ui.Get(TextId.Open), '', delegate { Launch(index, true); });
                 open.Font = new Font(mb.Menu.Font, FontStyle.Bold);
                 items.Add(open);
-                items.Add(mb.Item("Als Administrator ausführen", MenuHelper.Shield, delegate
+                items.Add(mb.Item(Ui.Get(TextId.RunAsAdmin), MenuHelper.Shield, delegate
                 {
                     string err = Shell.Start(it.Command, it.Arguments, it.WorkingDirectory, it.ShowCmd, true);
                     if (err != null) MessageBox.Show(err, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -495,10 +495,10 @@ namespace DockPilot
                 string cmd = IconLoader.Expand(it.Command);
                 bool local = false;
                 try { local = Path.IsPathRooted(cmd) && (File.Exists(cmd) || Directory.Exists(cmd)); } catch { }
-                if (local) items.Add(mb.Item("Speicherort öffnen", MenuHelper.Folder, delegate { Shell.ShowInExplorer(cmd); }));
+                if (local) items.Add(mb.Item(Ui.Get(TextId.OpenFileLocation), MenuHelper.Folder, delegate { Shell.ShowInExplorer(cmd); }));
                 if (IsRecycleBin(it))
                 {
-                    GlyphMenuItem empty = mb.Item("Papierkorb leeren", '\uE74D', delegate
+                    GlyphMenuItem empty = mb.Item(Ui.Get(TextId.EmptyRecycleBin), '\uE74D', delegate
                     {
                         DockNative.EmptyRecycleBin(IntPtr.Zero); // Windows fragt selbst nach
                         _nextBin = DateTime.MinValue;
@@ -510,7 +510,7 @@ namespace DockPilot
                 // (für die Screenshots gibt es das Menü auch ohne geladene Symbole)
                 HashSet<string> exes = index < _slots.Count ? _slots[index].Exes : new HashSet<string>();
                 if (exes.Count > 0 && !_demo)
-                    items.Add(mb.Submenu("Zuletzt verwendet", MenuHelper.History, delegate (ToolStripItemCollection sub)
+                    items.Add(mb.Submenu(Ui.Get(TextId.Recent), MenuHelper.History, delegate (ToolStripItemCollection sub)
                     {
                         List<string> files = RecentFiles.For(exes, 10);
                         foreach (string f in files)
@@ -525,7 +525,7 @@ namespace DockPilot
                         }
                         if (files.Count == 0)
                         {
-                            GlyphMenuItem none = mb.Item("(keine zuletzt verwendeten Dateien)", '\0', null);
+                            GlyphMenuItem none = mb.Item(Ui.Get(TextId.NoRecent), '\0', null);
                             none.Enabled = false;
                             sub.Add(none);
                         }
@@ -534,35 +534,35 @@ namespace DockPilot
             }
             else if (it != null && it.Kind == ItemKind.Ordnermenue)
             {
-                items.Add(mb.Item("Ordner öffnen", MenuHelper.Folder, delegate { Shell.Open(it.Folder, "", ""); }));
+                items.Add(mb.Item(Ui.Get(TextId.OpenFolder), MenuHelper.Folder, delegate { Shell.Open(it.Folder, "", ""); }));
                 mb.Separator();
             }
             if (it != null && it.Temp)
             {
                 // läuft nur gerade, hat aber keinen eigenen Eintrag
-                items.Add(mb.Item("Im Dock behalten", '\uE718', delegate { KeepItem(index); }));
+                items.Add(mb.Item(Ui.Get(TextId.KeepInDock), '\uE718', delegate { KeepItem(index); }));
                 mb.Separator();
             }
             if (it != null && !it.Temp)
             {
-                if (!it.IsSeparator) items.Add(mb.Item("Eigenschaften …", MenuHelper.Settings, delegate { EditItem(index); }));
-                items.Add(mb.Item(it.IsSeparator ? "Trennlinie entfernen" : "Aus dem Dock entfernen", '', delegate { RemoveItem(index); }));
+                if (!it.IsSeparator) items.Add(mb.Item(Ui.Get(TextId.PropertiesMenu), MenuHelper.Settings, delegate { EditItem(index); }));
+                items.Add(mb.Item(it.IsSeparator ? Ui.Get(TextId.RemoveSeparator) : Ui.Get(TextId.RemoveFromDockMenu), '', delegate { RemoveItem(index); }));
                 mb.Separator();
             }
-            items.Add(mb.Item("Programm oder Datei hinzufügen …", MenuHelper.Add, delegate { AddFile(insertAt); }));
-            items.Add(mb.Item("Ordnermenü hinzufügen …", '', delegate { AddFolderMenu(insertAt); }));
-            items.Add(mb.Item("Trennlinie einfügen", '', delegate { InsertItem(insertAt, new DockItem { Kind = ItemKind.Trennlinie }); }));
+            items.Add(mb.Item(Ui.Get(TextId.AddProgramMenu), MenuHelper.Add, delegate { AddFile(insertAt); }));
+            items.Add(mb.Item(Ui.Get(TextId.AddFolderMenu), '', delegate { AddFolderMenu(insertAt); }));
+            items.Add(mb.Item(Ui.Get(TextId.InsertSeparator), '', delegate { InsertItem(insertAt, new DockItem { Kind = ItemKind.Trennlinie }); }));
             if (_undoFiles != null && _undoFiles.Count > 0)
             {
                 string what = _undoFiles.Count == 1
-                    ? "„" + MenuBuilder.DisplayName(_undoFiles[0].Key).Replace("&", "&&") + "“"
-                    : _undoFiles.Count + " Einträge im Ordnermenü";
-                items.Add(mb.Item("Entfernen rückgängig: " + what, '\uE7A7', delegate { RestoreFiles(); }));
+                    ? Ui.Quote(MenuBuilder.DisplayName(_undoFiles[0].Key).Replace("&", "&&"))
+                    : Ui.Get(TextId.UndoFolderItems, _undoFiles.Count);
+                items.Add(mb.Item(Ui.Get(TextId.UndoRemove, what), '\uE7A7', delegate { RestoreFiles(); }));
             }
             if (_undoItem != null)
             {
-                string what = _undoItem.IsSeparator ? "Trennlinie" : "„" + _undoItem.Title.Replace("&", "&&") + "“";
-                items.Add(mb.Item("Entfernen rückgängig: " + what, '\uE7A7', delegate
+                string what = _undoItem.IsSeparator ? Ui.Get(TextId.Separator) : Ui.Quote(_undoItem.Title.Replace("&", "&&"));
+                items.Add(mb.Item(Ui.Get(TextId.UndoRemove, what), '\uE7A7', delegate
                 {
                     DockItem back = _undoItem;
                     if (back == null) return;
@@ -572,7 +572,7 @@ namespace DockPilot
             }
             mb.Separator();
 
-            GlyphMenuItem hide = mb.Item("Automatisch ausblenden", '', delegate
+            GlyphMenuItem hide = mb.Item(Ui.Get(TextId.AutoHide), '', delegate
             {
                 // immer die gemeinsamen, gespeicherten Einstellungen ändern (auch bei einem weiteren Dock oder während
                 // einer Vorschau aus dem Einstellungsfenster)
@@ -585,7 +585,7 @@ namespace DockPilot
             });
             MenuBuilder.MakeToggle(hide, _s.AutoHide);
             items.Add(hide);
-            GlyphMenuItem lockItem = mb.Item("Einträge sperren", '', delegate
+            GlyphMenuItem lockItem = mb.Item(Ui.Get(TextId.LockItems), '', delegate
             {
                 Settings shared = Shared ?? _saved;
                 shared.Locked = !shared.Locked;
@@ -596,9 +596,9 @@ namespace DockPilot
             MenuBuilder.MakeToggle(lockItem, _s.Locked);
             items.Add(lockItem);
             mb.Separator();
-            items.Add(mb.Item("Einstellungen …", MenuHelper.Settings, delegate { if (OpenSettings != null) OpenSettings(); }));
-            items.Add(mb.Item("Info über Dock Pilot", MenuHelper.Info, delegate { if (ShowAbout != null) ShowAbout(); }));
-            items.Add(mb.Item("Beenden", MenuHelper.Power, delegate { if (ExitApp != null) ExitApp(); }));
+            items.Add(mb.Item(Ui.Get(TextId.SettingsMenu), MenuHelper.Settings, delegate { if (OpenSettings != null) OpenSettings(); }));
+            items.Add(mb.Item(Ui.Get(TextId.AboutMenu), MenuHelper.Info, delegate { if (ShowAbout != null) ShowAbout(); }));
+            items.Add(mb.Item(Ui.Get(TextId.Exit), MenuHelper.Power, delegate { if (ExitApp != null) ExitApp(); }));
             mb.End();
             return mb.Menu;
         }

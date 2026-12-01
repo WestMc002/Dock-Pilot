@@ -62,7 +62,7 @@ namespace DockPilot
             _muted = dark ? Color.FromArgb(160, 160, 160) : Color.FromArgb(96, 96, 96);
             _versionText = dark ? Theme.Blend(Theme.Accent, Color.White, 0.45f) : Theme.Blend(Theme.Accent, Color.Black, 0.35f);
 
-            Text = "Info über Dock Pilot";
+            Text = Ui.Get(TextId.AboutMenu);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             AutoScaleMode = AutoScaleMode.None;
             // Normaler Fensterrahmen wie im Einstellungsfenster (Icon mit gleichem Abstand);
@@ -105,7 +105,7 @@ namespace DockPilot
             y += S(38);
 
             Label version = new Label();
-            version.Text = "Version " + AppInfo.Version;
+            version.Text = Ui.Get(TextId.VersionX, AppInfo.Version);
             version.Font = new Font("Segoe UI", 10.5f);
             version.ForeColor = _versionText;
             version.BackColor = _back;
@@ -117,15 +117,15 @@ namespace DockPilot
 
             // ---------- Karte mit Eckdaten ----------
             string built;
-            try { built = File.GetLastWriteTime(Application.ExecutablePath).ToString("dd.MM.yyyy"); }
+            try { built = Ui.Date(File.GetLastWriteTime(Application.ExecutablePath)); }
             catch { built = "-"; }
             string[,] rows =
             {
-                { "Entwickler", "Günther Schoder" },
-                { "Erstellt", built },
-                { "Farbschema", (dark ? "dunkel" : "hell") + " (folgt Windows)" },
-                { "Rechte", !Demo.Active && Autostart.IsElevated ? "Administrator" : "Standard" },
-                { "Programm", Demo.Active ? Demo.ProgramPath : AppInfo.ExeDirectory }
+                { Ui.Get(TextId.Developer), "Günther Schoder" },
+                { Ui.Get(TextId.Built), built },
+                { Ui.Get(TextId.ColorScheme), Ui.Get(TextId.SchemeFollows, dark ? Ui.Get(TextId.Dark) : Ui.Get(TextId.Light)) },
+                { Ui.Get(TextId.Rights), !Demo.Active && Autostart.IsElevated ? Ui.Get(TextId.Administrator) : Ui.Get(TextId.StandardRights) },
+                { Ui.Get(TextId.ProgramLabel), Demo.Active ? Demo.ProgramPath : AppInfo.ExeDirectory }
             };
             int rowCount = rows.GetLength(0);
             Settings settings = Demo.Active || LiveSettings == null ? new Settings() : LiveSettings;
@@ -160,16 +160,16 @@ namespace DockPilot
             y += card.Height + S(24);
 
             // ---------- Knöpfe ----------
-            DialogButton manual = new DialogButton("Anleitung", MenuHelper.Document, false, k, this);
-            manual.Click += delegate { Open(Path.Combine(AppInfo.ExeDirectory, "Anleitung.txt"), true); };
-            DialogButton backups = new DialogButton("Sicherungen", MenuHelper.Folder, false, k, this);
+            DialogButton manual = new DialogButton(Ui.Get(TextId.Manual), MenuHelper.Document, false, k, this);
+            manual.Click += delegate { Open(AppInfo.ManualPath, true); };
+            DialogButton backups = new DialogButton(Ui.Get(TextId.Backups), MenuHelper.Folder, false, k, this);
             backups.Click += delegate
             {
                 string dir = Path.Combine(AppInfo.ExeDirectory, "Backup");
                 if (!Directory.Exists(dir)) dir = AppInfo.ExeDirectory;
                 Open(dir, false);
             };
-            _close = new DialogButton("Schließen", '\0', true, k, this);
+            _close = new DialogButton(Ui.Get(TextId.Close), '\0', true, k, this);
             _close.Click += delegate { Close(); };
             int gap = S(14);
             int total = manual.Width + backups.Width + _close.Width + 2 * gap;
@@ -211,7 +211,7 @@ namespace DockPilot
             int right = card.Width - S(24);    // rechter Rand der Werte
 
             Label name = new Label();
-            name.Text = "Updates";
+            name.Text = Ui.Get(TextId.Updates);
             name.ForeColor = _muted;
             name.BackColor = _card;
             name.TextAlign = ContentAlignment.MiddleLeft;
@@ -264,7 +264,7 @@ namespace DockPilot
 
             // „Details“ hinter einer kurzen Fehlermeldung: klappt den technischen Originaltext auf und zu
             Label more = new Label();
-            more.Text = "Details";
+            more.Text = Ui.Get(TextId.Details);
             more.ForeColor = _versionText;
             more.BackColor = _card;
             more.UseMnemonic = false;
@@ -278,11 +278,11 @@ namespace DockPilot
             };
             card.Controls.Add(more);
 
-            DialogButton check = new DialogButton("Jetzt prüfen", MenuHelper.Refresh, false, k, this, 30);
-            DialogButton install = new DialogButton("Aktualisieren", MenuHelper.Download, true, k, this, 30);
-            DialogButton page = new DialogButton("Release-Seite", MenuHelper.Link, false, k, this, 30);
+            DialogButton check = new DialogButton(Ui.Get(TextId.CheckNow), MenuHelper.Refresh, false, k, this, 30);
+            DialogButton install = new DialogButton(Ui.Get(TextId.Update), MenuHelper.Download, true, k, this, 30);
+            DialogButton page = new DialogButton(Ui.Get(TextId.ReleasePage), MenuHelper.Link, false, k, this, 30);
             ToolTip tip = new ModernToolTip();
-            tip.SetToolTip(install, "Dock Pilot beenden, auf die neue Version aktualisieren und neu starten");
+            tip.SetToolTip(install, Ui.Get(TextId.UpdateTip));
             foreach (DialogButton b in new DialogButton[] { check, install, page })
             {
                 // rechtsbündig mit dem Schalter darunter; Oberkante bündig mit der Schrift der ersten Zeile
@@ -343,7 +343,7 @@ namespace DockPilot
             check.Click += delegate
             {
                 if (Demo.Active) return;
-                show(new UpdateStatus(UpdateKind.Checking, "Prüfe auf GitHub …", ""));
+                show(new UpdateStatus(UpdateKind.Checking, Ui.Get(TextId.CheckingGitHub), ""));
                 Updater.CheckAsync(settings, this, true, delegate (UpdateStatus st)
                 {
                     if (!IsDisposed) show(st);
@@ -372,7 +372,7 @@ namespace DockPilot
             };
             card.Controls.Add(auto);
             Label autoText = new Label();
-            autoText.Text = "Automatisch prüfen";
+            autoText.Text = Ui.Get(TextId.CheckAutomatically);
             autoText.ForeColor = _text;
             autoText.BackColor = _card;
             autoText.TextAlign = ContentAlignment.MiddleLeft;
@@ -391,7 +391,7 @@ namespace DockPilot
             autoInstall.Checked = !Demo.Active && settings.AutoInstall;
             card.Controls.Add(autoInstall);
             Label installText = new Label();
-            installText.Text = "Automatisch aktualisieren";
+            installText.Text = Ui.Get(TextId.UpdateAutomatically);
             installText.BackColor = _card;
             installText.TextAlign = ContentAlignment.MiddleLeft;
             installText.AutoEllipsis = true;
@@ -399,8 +399,7 @@ namespace DockPilot
             installText.Bounds = new Rectangle(x0, iy, autoInstall.Left - S(8) - x0, S(32));
             installText.Click += delegate { if (autoInstall.Enabled) autoInstall.Checked = !autoInstall.Checked; };
             card.Controls.Add(installText);
-            string installTip = "Eine neue Version ohne Rückfrage installieren, sobald Dock Pilot nicht beschäftigt ist. " +
-                "Dock Pilot startet danach von selbst neu (im Infobereich, wenn das Fenster vorher zu war).";
+            string installTip = Ui.Get(TextId.AutoUpdateTip);
             tip.SetToolTip(autoInstall, installTip);
             tip.SetToolTip(installText, installTip);
             MethodInvoker syncInstall = delegate
@@ -437,7 +436,7 @@ namespace DockPilot
                 }
                 int d = open ? grown : -grown;
                 moreFrame.Visible = open;
-                more.Text = open ? "Weniger" : "Details"; // kurz, damit es auch hinter einer Meldung vor dem Knopf Platz hat
+                more.Text = open ? Ui.Get(TextId.ShowLess) : Ui.Get(TextId.Details); // kurz, damit es auch hinter einer Meldung vor dem Knopf Platz hat
                 more.Width = TextRenderer.MeasureText(more.Text, more.Font).Width + S(2);
                 auto.Top += d;
                 autoText.Top += d;

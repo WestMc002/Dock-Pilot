@@ -19,7 +19,7 @@ namespace DockPilot
     internal static class Backup
     {
         public const string Extension = ".dockpilot";
-        public const string Filter = "Dock-Pilot-Sicherung (*.dockpilot)|*.dockpilot|Alle Dateien (*.*)|*.*";
+        public static string Filter { get { return Ui.Get(TextId.BackupFilter); } }
         private const string Header = "; Dock Pilot Sicherung 1";
         private const string SecSettings = "Einstellungen", SecDock = "Dock", SecIconDir = "Symbolordner", SecIcon = "Symbol:";
 
@@ -70,8 +70,8 @@ namespace DockPilot
         /// </summary>
         public static BackupContent Open(string file)
         {
-            if (!File.Exists(file)) throw new Exception("Die Datei wurde nicht gefunden.");
-            const string tooLarge = "Die Datei ist zu groß für eine Sicherung von Dock Pilot.";
+            if (!File.Exists(file)) throw new Exception(Ui.Get(TextId.FileNotFound));
+            string tooLarge = Ui.Get(TextId.BackupTooLargeFile);
             Dictionary<string, byte[]> parts = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
             long total = 0;
             // ein Öffnen, die Grenze gilt beim Lesen (nicht nur für die vorher abgefragte Größe)
@@ -80,7 +80,7 @@ namespace DockPilot
             {
                 string first = reader.ReadLine();
                 if (first == null || !first.StartsWith("; Dock Pilot Sicherung", StringComparison.Ordinal))
-                    throw new Exception("Die Datei ist keine Sicherung von Dock Pilot.");
+                    throw new Exception(Ui.Get(TextId.NotABackup));
                 string name = null, raw;
                 while ((raw = reader.ReadLine()) != null)
                 {
@@ -94,19 +94,19 @@ namespace DockPilot
                     bool icon = name.StartsWith(SecIcon, StringComparison.OrdinalIgnoreCase);
                     int limit = icon ? MaxIcon : MaxText;
                     if ((long)line.Length * 3 / 4 > limit + 4)
-                        throw new Exception("Die Sicherung enthält einen zu großen Abschnitt („" + Short(name) + "“).");
+                        throw new Exception(Ui.Get(TextId.BackupSectionTooLarge, Short(name)));
                     byte[] data;
                     try { data = Convert.FromBase64String(line); }
-                    catch { throw new Exception("Die Sicherung ist beschädigt (Abschnitt „" + Short(name) + "“)."); }
+                    catch { throw new Exception(Ui.Get(TextId.BackupDamaged, Short(name))); }
                     total += data.Length;
-                    if (total > MaxTotal) throw new Exception("Die Sicherung ist zu groß.");
+                    if (total > MaxTotal) throw new Exception(Ui.Get(TextId.BackupTooLarge));
                     parts[name] = data;
-                    if (parts.Count > MaxParts) throw new Exception("Die Sicherung enthält zu viele Abschnitte.");
+                    if (parts.Count > MaxParts) throw new Exception(Ui.Get(TextId.BackupTooManyParts));
                     name = null;
                 }
             }
             if (!parts.ContainsKey(SecSettings) || !parts.ContainsKey(SecDock))
-                throw new Exception("Die Sicherung ist unvollständig (Einstellungen oder Einträge fehlen).");
+                throw new Exception(Ui.Get(TextId.BackupIncomplete));
 
             BackupContent c = new BackupContent();
             c.SettingsData = parts[SecSettings];
@@ -348,8 +348,8 @@ namespace DockPilot
                 }
                 if (restored) TryDelete(stage);
                 return ex.Message + (done.Count == 0 ? "" : restored
-                    ? "\n\nDer bisherige Stand wurde wiederhergestellt."
-                    : "\n\nDer bisherige Stand konnte nicht vollständig wiederhergestellt werden. Die alten Dateien liegen in:\n" + stage);
+                    ? "\n\n" + Ui.Get(TextId.PreviousStateRestored)
+                    : "\n\n" + Ui.Get(TextId.PreviousStateIncomplete, stage));
             }
             TryDelete(stage);
             return null;
@@ -394,7 +394,7 @@ namespace DockPilot
                     src.CopyTo(dst);
                     dst.Flush(true);
                     length = src.Length;
-                    if (dst.Length != length) throw new IOException("Datei unvollständig geschrieben: " + Path.GetFileName(target));
+                    if (dst.Length != length) throw new IOException(Ui.Get(TextId.FileWrittenIncomplete, Path.GetFileName(target)));
                 }
                 if (File.Exists(target)) File.Replace(tmp, target, null);
                 else File.Move(tmp, target);

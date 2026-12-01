@@ -30,9 +30,14 @@ namespace DockPilot
             {
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
+                Ui.Language = UiLanguage.DE; // Screenshots für GitHub immer deutsch
                 string dir = args.Length > 1 ? args[1] : Path.Combine(AppInfo.ExeDirectory, "Screenshots");
                 return Demo.RunScreenshots(dir) ? 0 : 1;
             }
+
+            // Sprache für Meldungen vor dem Start des Docks (die Einstellung liest TrayContext erneut)
+            try { Ui.Language = Ui.ResolveLanguage(Settings.Load().Language); }
+            catch { Ui.Language = Ui.ResolveLanguage(UiLanguage.Auto); }
 
             // Neustart durch das Update-Skript: warten, bis sich die alte Instanz beendet hat
             bool afterUpdate = Array.Exists(args, a => string.Equals(a, "--nach-update", StringComparison.OrdinalIgnoreCase));
@@ -79,8 +84,7 @@ namespace DockPilot
                 {
                     DockPilot.Log.Write("Update", "Neustart nach dem Update abgebrochen – die bisherige Instanz läuft noch.");
                     if (OldInstanceUnclear)
-                        MessageBox.Show("Update nicht installiert – die bisherige Dock-Pilot-Instanz hat sich nicht beendet.\n\n" +
-                            "Dock Pilot läuft in der bisherigen Version weiter.", AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        MessageBox.Show(Ui.Get(TextId.OldInstanceStillRunning), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
                 return 0;
             }
@@ -91,7 +95,7 @@ namespace DockPilot
                 Application.ThreadException += delegate (object s, ThreadExceptionEventArgs e)
                 {
                     Log(e.Exception);
-                    MessageBox.Show("Unerwarteter Fehler:\n\n" + e.Exception.Message + "\n\nDetails stehen in Fehler.log im Datenordner.",
+                    MessageBox.Show(Ui.Get(TextId.UnexpectedError, e.Exception.Message),
                         AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 };
                 AppDomain.CurrentDomain.UnhandledException += delegate (object s, UnhandledExceptionEventArgs e)

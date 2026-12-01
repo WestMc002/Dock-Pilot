@@ -24,36 +24,36 @@ namespace DockPilot
         {
             switch (vk)
             {
-                case 0x20: return "Leertaste";
-                case 0x11: return "Strg";
-                case 0x10: return "Umschalt";
+                case 0x20: return Ui.Get(TextId.KeySpace);
+                case 0x11: return Ui.Get(TextId.KeyCtrl);
+                case 0x10: return Ui.Get(TextId.KeyShift);
                 case 0x12: return "Alt";
-                case 0xA2: return "Strg links";
-                case 0xA3: return "Strg rechts";
-                case 0xA0: return "Umschalt links";
-                case 0xA1: return "Umschalt rechts";
-                case 0xA4: return "Alt links";
+                case 0xA2: return Ui.Get(TextId.KeyLeftCtrl);
+                case 0xA3: return Ui.Get(TextId.KeyRightCtrl);
+                case 0xA0: return Ui.Get(TextId.KeyLeftShift);
+                case 0xA1: return Ui.Get(TextId.KeyRightShift);
+                case 0xA4: return Ui.Get(TextId.KeyLeftAlt);
                 case 0xA5: return "Alt Gr";
-                case 0x5B: return "Windows links";
-                case 0x5C: return "Windows rechts";
-                case 0x5D: return "Menütaste";
-                case 0x14: return "Feststelltaste";
+                case 0x5B: return Ui.Get(TextId.KeyLeftWin);
+                case 0x5C: return Ui.Get(TextId.KeyRightWin);
+                case 0x5D: return Ui.Get(TextId.KeyMenu);
+                case 0x14: return Ui.Get(TextId.KeyCapsLock);
                 case 0x09: return "Tab";
-                case 0x0D: return "Eingabe";
-                case 0x08: return "Rücktaste";
-                case 0x2E: return "Entf";
-                case 0x2D: return "Einfg";
-                case 0x24: return "Pos1";
-                case 0x23: return "Ende";
-                case 0x21: return "Bild auf";
-                case 0x22: return "Bild ab";
-                case 0x25: return "Pfeil links";
-                case 0x26: return "Pfeil oben";
-                case 0x27: return "Pfeil rechts";
-                case 0x28: return "Pfeil unten";
+                case 0x0D: return Ui.Get(TextId.KeyEnter);
+                case 0x08: return Ui.Get(TextId.KeyBackspace);
+                case 0x2E: return Ui.Get(TextId.KeyDelete);
+                case 0x2D: return Ui.Get(TextId.KeyInsert);
+                case 0x24: return Ui.Get(TextId.KeyHome);
+                case 0x23: return Ui.Get(TextId.KeyEnd);
+                case 0x21: return Ui.Get(TextId.KeyPageUp);
+                case 0x22: return Ui.Get(TextId.KeyPageDown);
+                case 0x25: return Ui.Get(TextId.KeyLeft);
+                case 0x26: return Ui.Get(TextId.KeyUp);
+                case 0x27: return Ui.Get(TextId.KeyRight);
+                case 0x28: return Ui.Get(TextId.KeyDown);
                 case 0x13: return "Pause";
-                case 0x91: return "Rollen";
-                case 0x2C: return "Druck";
+                case 0x91: return Ui.Get(TextId.KeyScroll);
+                case 0x2C: return Ui.Get(TextId.KeyPrint);
             }
             if (vk >= 0x70 && vk <= 0x87) return "F" + (vk - 0x6F);
             if (vk >= 0x60 && vk <= 0x69) return "Num " + (vk - 0x60);
@@ -71,7 +71,7 @@ namespace DockPilot
                 }
             }
             catch { }
-            return "Taste " + vk;
+            return Ui.Get(TextId.KeyNumber, vk);
         }
 
         /// <summary>Passt der gedrückte Tastencode (aus dem Tastatur-Hook) zur eingestellten Taste?</summary>

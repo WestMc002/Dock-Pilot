@@ -112,7 +112,7 @@ namespace DockPilot
             e.Graphics.Clear(p.Card);
             if (_frame == null)
             {
-                TextRenderer.DrawText(e.Graphics, "Keine Einträge im Dock", Font, ClientRectangle, p.SubText,
+                TextRenderer.DrawText(e.Graphics, Ui.Get(TextId.DockEmpty), Font, ClientRectangle, p.SubText,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 return;
             }

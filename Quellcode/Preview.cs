@@ -335,7 +335,7 @@ namespace DockPilot
                         using (GraphicsPath path = Theme.RoundRect(box, S(4)))
                         using (SolidBrush b = new SolidBrush(p.Dark ? Color.FromArgb(32, 32, 32) : Color.FromArgb(238, 238, 238)))
                             g.FillPath(b, path);
-                        TextRenderer.DrawText(g, t.Minimized ? "Minimiert" : "Keine Vorschau", f, box, p.SubText,
+                        TextRenderer.DrawText(g, t.Minimized ? Ui.Get(TextId.Minimized) : Ui.Get(TextId.NoPreview), f, box, p.SubText,
                             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
                     }
                 }

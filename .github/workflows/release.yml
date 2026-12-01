@@ -1,12 +1,13 @@
 # Dock Pilot - Release aus dem signierten Release-Paket
-# Das Paket entsteht auf dem PC des Herausgebers (Erstellen.bat: ZIP mit Dock Pilot.exe und
-# Anleitung.txt, dazu ein mit dem privaten Schluessel signiertes Manifest) und liegt im Ordner
+# Das Paket entsteht auf dem PC des Herausgebers (Erstellen.bat: ZIP mit Dock Pilot.exe,
+# Anleitung.txt und Manual.txt, dazu ein mit dem privaten Schluessel signiertes Manifest) und liegt im Ordner
 # Release. Der Workflow baut nichts selbst: Er prueft, dass ZIP und Manifest zur Version
 # passen (Name, Version, SHA-256 - die Signatur prueft erst Dock Pilot, der Schluessel ist nicht
 # auf GitHub), und haengt beide an das Release.
 # Ausloeser: Aenderung dieser Datei auf main oder per Hand ueber "Run workflow"
 # (Eingabe der Versionsnummer). Ohne Eingabe gilt die Version aus dem neuesten
-# Commit "Dock Pilot <Version> - Aenderungen".
+# Commit "Dock Pilot <Version> - Aenderungen" (Punkte mit "- ", erst deutsch, nach der Zeile
+# "English:" englisch).
 # Gibt es das Release zur Version schon, wird nur der Text aufgefrischt.
 # Vorabversion: steht im Titel des Versions-Commits "Vorabversion", wird das Release als
 # Vorabversion (Pre-release) angelegt. Per Hand: Eingabe "vorab" = ja/nein, auto = wie im Commit.
@@ -79,18 +80,31 @@ jobs:
           $ver = '${{ steps.ver.outputs.ver }}'
           # neuester Commit, dessen Text die Versionsnummer nennt
           $sha = git log --format=%H -F --grep="$ver" -n 1
-          $punkte = @()
+          # Text des Versions-Commits: Zeilen mit "- " auf Deutsch, danach eine Zeile "English:" und dieselben
+          # Punkte auf Englisch. Ohne "English:" gelten alle Punkte als deutsch (Versionen vor der Umstellung).
+          $punkte = @(); $points = @()
           if($sha) {
-            $punkte = @(git log -1 --format=%B $sha | Where-Object { $_ -match '^\s*- ' } | ForEach-Object { $_.Trim() })
+            $englisch = $false
+            foreach($z in @(git log -1 --format=%B $sha)) {
+              if($z -match '^\s*English:\s*$') { $englisch = $true; continue }
+              if($z -match '^\s*- ') { if($englisch) { $points += $z.Trim() } else { $punkte += $z.Trim() } }
+            }
           }
           $zeilen = New-Object System.Collections.Generic.List[string]
           if('${{ steps.ver.outputs.pre }}' -eq '1') {
             $zeilen.Add('> **Vorabversion** zum Testen. Die automatische Update-Prüfung bietet Vorabversionen nicht an.')
+            $zeilen.Add('>')
+            $zeilen.Add('> **Pre-release** for testing. The automatic update check does not offer pre-releases.')
             $zeilen.Add('')
           }
           if($punkte.Count -gt 0) {
             $zeilen.Add('## Änderungen'); $zeilen.Add('')
             foreach($p in $punkte) { $zeilen.Add($p) }
+            $zeilen.Add('')
+          }
+          if($points.Count -gt 0) {
+            $zeilen.Add('## Changes'); $zeilen.Add('')
+            foreach($p in $points) { $zeilen.Add($p) }
             $zeilen.Add('')
           }
           $zeilen.Add('## Installation')
@@ -102,6 +116,14 @@ jobs:
           $zeilen.Add('- Voraussetzungen: Windows 10 oder 11 mit .NET Framework 4.x (in Windows enthalten).')
           $zeilen.Add('- Signatur: `Dock-Pilot-<Version>.manifest` ist die signierte Prüfsumme des ZIP. Dock Pilot installiert Updates nur, wenn diese Signatur gültig ist.')
           $zeilen.Add('- Ausführliche Beschreibung in `Anleitung.txt` im ZIP.')
+          $zeilen.Add('')
+          $zeilen.Add("- Download ``Dock-Pilot-$ver.zip`` and extract it into a folder of its own with write access, e.g. ``C:\Tools\Dock Pilot`` – Dock Pilot stores its settings in ``%LOCALAPPDATA%\Dock Pilot``.")
+          $zeilen.Add('- Start `Dock Pilot.exe`. The dock appears at the bottom edge of the screen, the icon in the notification area next to the clock; a left click on it opens the settings.')
+          $zeilen.Add('- First steps: drag programs, shortcuts and folders from File Explorer into the dock; right-click the dock to edit. If RocketDock is installed, Dock Pilot offers to import all its items on the first start.')
+          $zeilen.Add('- Update: Dock Pilot checks GitHub for new versions itself and updates with one click (tray menu, notification or About window). By hand: exit Dock Pilot and replace the existing `Dock Pilot.exe`.')
+          $zeilen.Add('- Requirements: Windows 10 or 11 with .NET Framework 4.x (included in Windows).')
+          $zeilen.Add('- Signature: `Dock-Pilot-<version>.manifest` is the signed checksum of the ZIP. Dock Pilot only installs updates with a valid signature.')
+          $zeilen.Add('- Full description in `Manual.txt` in the ZIP.')
           [IO.File]::WriteAllText("$PWD\notes.md", ($zeilen -join "`n"), (New-Object System.Text.UTF8Encoding($false)))
           Get-Content notes.md -Encoding utf8
 

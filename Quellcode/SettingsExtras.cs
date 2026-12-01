@@ -63,20 +63,20 @@ namespace DockPilot
         {
             if (_extrasMenu != null) { MenuBuilder.DisposeDeep(_extrasMenu.Items); _extrasMenu.Dispose(); _extrasMenu = null; }
             MenuBuilder mb = new MenuBuilder();
-            mb.Menu.Items.Add(mb.Item("Info über Dock Pilot", MenuHelper.Info, delegate { AboutDialog.ShowFor(this); }));
-            mb.Menu.Items.Add(mb.Item("Anleitung öffnen", MenuHelper.Document, delegate
+            mb.Menu.Items.Add(mb.Item(Ui.Get(TextId.AboutMenu), MenuHelper.Info, delegate { AboutDialog.ShowFor(this); }));
+            mb.Menu.Items.Add(mb.Item(Ui.Get(TextId.OpenManual), MenuHelper.Document, delegate
             {
-                OpenFile(Path.Combine(AppInfo.ExeDirectory, "Anleitung.txt"), "Die Anleitung wurde nicht gefunden.");
+                OpenFile(AppInfo.ManualPath, Ui.Get(TextId.MissingManual));
             }));
-            mb.Menu.Items.Add(mb.Item("Fehlerprotokoll öffnen", MenuHelper.Log, delegate
+            mb.Menu.Items.Add(mb.Item(Ui.Get(TextId.OpenErrorLog), MenuHelper.Log, delegate
             {
-                OpenFile(Path.Combine(Settings.DataDirectory, "Fehler.log"), "Es gibt noch kein Fehlerprotokoll.");
+                OpenFile(Path.Combine(Settings.DataDirectory, "Fehler.log"), Ui.Get(TextId.MissingErrorLog));
             }));
             mb.Separator();
-            mb.Menu.Items.Add(mb.Item("Dock und Einstellungen sichern …", '\uE74E', ExportBackup));
-            mb.Menu.Items.Add(mb.Item("Sicherung wiederherstellen …", MenuHelper.Download, RestoreBackup));
+            mb.Menu.Items.Add(mb.Item(Ui.Get(TextId.BackupMenu), '\uE74E', ExportBackup));
+            mb.Menu.Items.Add(mb.Item(Ui.Get(TextId.RestoreMenu), MenuHelper.Download, RestoreBackup));
             mb.Separator();
-            mb.Menu.Items.Add(mb.Item("Standardwerte", MenuHelper.Refresh, ResetDefaults));
+            mb.Menu.Items.Add(mb.Item(Ui.Get(TextId.Defaults), MenuHelper.Refresh, ResetDefaults));
             mb.End();
             ContextMenuStrip m = mb.Menu;
             _extrasMenu = m;
@@ -113,13 +113,13 @@ namespace DockPilot
         {
             using (SaveFileDialog dlg = new SaveFileDialog())
             {
-                dlg.Title = "Dock und Einstellungen sichern";
+                dlg.Title = Ui.Get(TextId.BackupTitle);
                 dlg.Filter = Backup.Filter;
-                dlg.FileName = "Dock Pilot Sicherung " + DateTime.Now.ToString("yyyy-MM-dd") + Backup.Extension;
+                dlg.FileName = Ui.Get(TextId.BackupFileName, DateTime.Now.ToString("yyyy-MM-dd")) + Backup.Extension;
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
                 string err = Backup.Export(dlg.FileName);
-                if (err != null) ShowStatus("Sicherung fehlgeschlagen: " + err, false);
-                else ShowStatus("Sicherung gespeichert.", true);
+                if (err != null) ShowStatus(Ui.Get(TextId.BackupFailed, err), false);
+                else ShowStatus(Ui.Get(TextId.BackupSaved), true);
             }
         }
 
@@ -130,7 +130,7 @@ namespace DockPilot
             _edit.CopyFrom(_original);
             LoadValues(false);
             _baseline = Snapshot();
-            ShowStatus("Sicherung wiederhergestellt.", true);
+            ShowStatus(Ui.Get(TextId.BackupRestored), true);
         }
 
         /// <summary>Alle Seiten auf die Standardwerte setzen; gilt erst nach „Speichern“.</summary>
@@ -145,7 +145,7 @@ namespace DockPilot
             d.NavPinned = _edit.NavPinned;
             _edit.CopyFrom(d);
             LoadValues(false);
-            ShowStatus("Standardwerte geladen – mit „Speichern“ übernehmen.", true);
+            ShowStatus(Ui.Get(TextId.DefaultsLoaded), true);
         }
 
         /// <summary>Gibt es Änderungen, die noch nicht gespeichert sind? (Zustand der Felder mit dem gespeicherten vergleichen)</summary>
@@ -188,7 +188,7 @@ namespace DockPilot
         {
             if (!_discard && !Demo.Active && e.CloseReason == CloseReason.UserClosing && HasChanges())
             {
-                DialogResult r = MessageBox.Show(this, "Die Änderungen sind noch nicht gespeichert.\n\nÄnderungen verwerfen?",
+                DialogResult r = MessageBox.Show(this, Ui.Get(TextId.DiscardChanges),
                     AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
                 if (r != DialogResult.Yes) e.Cancel = true;
             }
