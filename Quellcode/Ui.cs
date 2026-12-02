@@ -479,7 +479,8 @@ namespace DockPilot
         VersionAvailable,
         TaskSchedulerMissing,
         UnknownError,
-        FileWrittenIncomplete
+        FileWrittenIncomplete,
+        SignedOnlyHint
     }
 
     internal static class Ui
@@ -1179,6 +1180,9 @@ namespace DockPilot
             { TextId.TaskSchedulerMissing, new Translation("Aufgabenplanung nicht verfügbar.", "Task Scheduler not available.") },
             { TextId.UnknownError, new Translation("Unbekannter Fehler.", "Unknown error.") },
             { TextId.FileWrittenIncomplete, new Translation("Datei unvollständig geschrieben: {0}", "File written incompletely: {0}") },
+            { TextId.SignedOnlyHint, new Translation(
+                "Dock Pilot installiert nur Updates mit gültiger Signatur des Herausgebers. Technische Einzelheiten stehen im Info-Fenster unter „Details“.",
+                "Dock Pilot only installs updates with a valid signature from the publisher. Technical details are shown in the About window under “Details”.") },
         };
     }
 }

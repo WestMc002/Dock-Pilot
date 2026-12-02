@@ -1743,8 +1743,8 @@ namespace DockPilot
             {
                 string why = blocker;
                 if (why == null && release.Problem != null)
-                    why = Ui.Get(TextId.UpdateNotInstalledBecause, release.Problem) +
-                          (string.IsNullOrEmpty(release.ProblemDetail) ? "" : "\n\n" + release.ProblemDetail);
+                    why = Ui.Get(TextId.UpdateNotInstalledBecause, release.Problem) + "\n\n" +
+                          Ui.Get(TextId.SignedOnlyHint);
                 if (MessageBox.Show(owner,
                     (why ?? NoZip) + Ui.Get(TextId.AskOpenReleasePage),
                     "Update", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
