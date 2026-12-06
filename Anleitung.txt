@@ -140,7 +140,11 @@ Die Seiten wählt man links in der Navigation. ☰ klappt sie ein und aus, die
 Stecknadel pinnt sie an (angepinnt bleibt sie offen, sonst klappt sie nach der
 Auswahl wieder ein). Nicht angepinnt klappt sie auch aus, wenn die Maus kurz
 darauf verweilt, und beim Verlassen wieder ein. Unten öffnet "Extras" ein Menü mit Info, Anleitung,
-Fehlerprotokoll, Sichern und Wiederherstellen sowie Standardwerte.
+Fehlerprotokoll, Sichern und Wiederherstellen sowie Standardwerte; darunter
+beendet "Beenden" Dock Pilot (bei ungespeicherten Änderungen mit Rückfrage).
+Jede Einstellung ist eine Zeile: links der Name, darunter grau eine kurze
+Erklärung, rechts der Schalter bzw. die Auswahl; ein Klick auf den Namen
+schaltet einen Schalter um. Längere Seiten blättert man mit dem Mausrad.
 - Position: Bildschirm, Rand (oben, unten, links, rechts), Abstand, Zentrierung
   (-100 % bis 100 %), immer im Vordergrund oder Fenster dürfen das Dock
   überdecken (dann holt die Maus es auf Wunsch nach vorne)
@@ -156,7 +160,7 @@ Fehlerprotokoll, Sichern und Wiederherstellen sowie Standardwerte.
   "Laufende ohne Eintrag" gibt es nur im ersten Dock.
 - Symbole: Größe, Abstand zwischen den Symbolen, laufende Programme
   markieren, laufende ohne Eintrag anzeigen, Fenstervorschau, Spiegelung; Leiste anzeigen (aus = nur Symbole), Deckkraft und
-  Eckenradius der Leiste
+  Eckenradius der Leiste; Ordner mit den eigenen Symbolen öffnen
 - Zoom: Zoom-Effekt, also wie die Symbole unter der Maus größer werden
   (automatisch, Blase, weiche Blase, Lupe, anheben, pulsieren, aus), Größe
   unter der Maus, wie viele Nachbarn
@@ -180,35 +184,56 @@ Fehlerprotokoll, Sichern und Wiederherstellen sowie Standardwerte.
   (Spiele, Videos), laufende Programme nach vorne holen, Einträge sperren,
   Animationen (aus, schnell, normal, langsam), Tastenkürzel zum Ein- und
   Ausblenden
-- Allgemein: mit Windows starten, RocketDock übernehmen, Datenordner öffnen,
-  Ordner mit den eigenen Symbolen öffnen. Dock Pilot startet mit Windows immer
-  mit normalen Rechten. Findet es noch die Aufgabe "Dock Pilot" einer früheren
-  Version (Start mit Administratorrechten), bietet es an, sie zu entfernen.
-  Sprache: Automatisch (nach der Anzeigesprache von Windows: Deutsch bei
-  deutschem Windows, sonst Englisch), Deutsch oder English. Gilt nach
-  "Speichern" sofort. Die Anleitung öffnet sich auf Deutsch (Anleitung.txt)
-  bzw. auf Englisch (Manual.txt). Das Fehlerprotokoll bleibt deutsch.
+- Allgemein, mit vier Karten:
+  Allgemein: Sprache Automatisch (nach der Anzeigesprache von Windows:
+  Deutsch bei deutschem Windows, sonst Englisch), Deutsch oder English. Gilt
+  nach "Speichern" sofort. Die Anleitung öffnet sich auf Deutsch
+  (Anleitung.txt) bzw. auf Englisch (Manual.txt). Das Fehlerprotokoll bleibt
+  deutsch.
+  Start und Hintergrund: mit Windows starten. Dock Pilot startet mit Windows
+  immer mit normalen Rechten. Findet es noch die Aufgabe "Dock Pilot" einer
+  früheren Version (Start mit Administratorrechten), bietet es an, sie zu
+  entfernen. Der Schalter steht auch im Tray-Menü und gilt dort sofort;
+  "Speichern" übernimmt ihn nur, wenn er auf der Seite umgeschaltet wurde
+  (ebenso "Automatisch ausblenden" und "Einträge sperren").
+  Updates: "Automatisch prüfen" und "Automatisch aktualisieren" (siehe
+  "Updates").
+  Sichern und Wiederherstellen: Dock und Einstellungen sichern, Sicherung
+  wiederherstellen (beides auch unter "Extras"), RocketDock übernehmen,
+  Datenordner öffnen.
+  Sichern: Docks (aktives Profil) und Einstellungen in eine Datei sichern
+  (*.dockpilot) und wiederherstellen, z. B. für einen zweiten PC. Vor dem
+  Wiederherstellen zeigt Dock Pilot alle Einträge der Sicherung mit Ziel und
+  Parametern. Einträge mit "Als Administrator", Tastenkürzel oder
+  Netzwerkpfad (\\Server\..., ein verbundenes Netzlaufwerk wie Z: oder ein
+  Ordner mit Umleitung, z. B. eine symbolische Verknüpfung) sind
+  hervorgehoben; all das wird nur übernommen, wenn Sie es dort einschalten
+  (Standard: aus, Einträge mit Netzwerkpfaden fehlen dann). Die
+  Update-Schalter bleiben wie auf diesem PC. Die bisherigen Dateien bleiben
+  als ".vor-import" im Datenordner liegen; geht beim Einspielen etwas schief,
+  kommt der bisherige Stand zurück.
+- Extras > "Standardwerte" setzt alle Seiten zurück, gilt aber erst nach
+  "Speichern".
+
+Tray-Menü
+---------
+Klick oder Doppelklick auf das Tray-Symbol öffnet die Einstellungen,
+Rechtsklick das Menü. Oben stehen Name, Version und Zustand (z. B. "Blendet
+sich aus · 12 Einträge"); bei einer neuen Version zeigt der Kopf "v1.93 →
+1.94". Darunter: "Einstellungen …", die Schalter "Automatisch ausblenden" und
+"Einträge sperren" (das Menü bleibt dabei offen), Profile, "RocketDock
+übernehmen …", "Datenordner öffnen", der Schalter "Mit Windows starten",
+bei einer neuen Version "Update auf <Version> installieren …", "Info über
+Dock Pilot" und "Beenden".
 
 Eigene Symbole
 --------------
 Eigene Symbole, ohne jeden Eintrag einzeln zu ändern: Bilder (PNG oder ICO) in
-den Ordner "Symbole" legen (Einstellungen > Allgemein > Eigene Symbole). Heißt
+den Ordner "Symbole" legen (Einstellungen > Symbole > Eigene Symbole). Heißt
 ein Bild wie der Eintrag im Dock oder wie sein Programm – z. B. "Editor.png"
 oder "notepad.ico" –, ersetzt es das Programmsymbol. Ein in den Eigenschaften
 gewähltes Symbol hat Vorrang. Neue Bilder gelten nach einem Neustart von
 Dock Pilot. Im selben Ordner liegen die aus RocketDock übernommenen Symbole.
-- Extras: Docks (aktives Profil) und Einstellungen in eine Datei sichern (*.dockpilot) und
-  wiederherstellen, z. B. für einen zweiten PC. Vor dem Wiederherstellen zeigt
-  Dock Pilot alle Einträge der Sicherung mit Ziel und Parametern. Einträge mit
-  "Als Administrator", Tastenkürzel oder Netzwerkpfad (\\Server\..., ein
-  verbundenes Netzlaufwerk wie Z: oder ein Ordner mit Umleitung, z. B. eine
-  symbolische Verknüpfung) sind hervorgehoben; all das wird nur
-  übernommen, wenn Sie es dort einschalten (Standard: aus, Einträge mit
-  Netzwerkpfaden fehlen dann). Die Update-Schalter
-  bleiben wie auf diesem PC. Die bisherigen Dateien bleiben als ".vor-import"
-  im Datenordner liegen; geht beim Einspielen etwas schief, kommt der bisherige
-  Stand zurück.
-  "Standardwerte" setzt alle Seiten zurück, gilt aber erst nach "Speichern".
 
 Passen nicht alle Symbole auf den Bildschirm, verkleinert Dock Pilot sie
 automatisch.
@@ -231,14 +256,15 @@ eine neue Version gibt; läuft Dock Pilot länger, wird alle 6 Stunden nachgeseh
 (dann höchstens einmal täglich):
 https://github.com/WestMc002/Dock-Pilot/releases
 Gibt es eine, erscheinen ein Hinweis im Infobereich (Klick darauf startet das
-Update), im Tray-Menü oben der Eintrag "Update auf <Version> installieren …" und
+Update), im Tray-Menü unten über "Info" fett "Update auf <Version> installieren …" und
 im Einstellungsfenster oben eine Hinweisleiste. Beim Aktualisieren bleiben
 Einträge und Einstellungen erhalten. Im Fenster "Info über Dock Pilot" stehen
 unter "Updates" der Stand und das Datum der letzten Prüfung; "Jetzt prüfen"
-prüft sofort. Mit dem Schalter "Automatisch prüfen" lässt sich die Prüfung
-abschalten.
+prüft sofort. Mit dem Schalter "Automatisch prüfen" (Einstellungen > Allgemein
+> Updates) lässt sich die Prüfung abschalten; das Info-Fenster zeigt dann
+"Automatische Prüfung aus" und das Datum der letzten Prüfung im Tooltip.
 
-Automatisch aktualisieren (Schalter im Fenster "Info über Dock Pilot", Standard
+Automatisch aktualisieren (Schalter in Einstellungen > Allgemein > Updates, Standard
 aus, nur zusammen mit "Automatisch prüfen"): Findet die Prüfung eine neue Version,
 wird sie ohne Rückfrage installiert – aber erst, wenn Dock Pilot gerade nicht
 beschäftigt ist (kein Menü offen, kein Symbol wird gezogen, keine ungespeicherten

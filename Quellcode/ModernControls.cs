@@ -51,6 +51,28 @@ namespace DockPilot
         protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
         protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
         protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+
+        /// <summary>
+        /// Mausrad über einem nicht ausgewählten Regler auf einer Seite mit Bildlaufleiste: die Seite blättern,
+        /// statt den Wert zu ändern (sonst verstellt man beim Blättern versehentlich Einstellungen).
+        /// </summary>
+        protected bool WheelScrollsPage()
+        {
+            if (Focused) return false;
+            for (Control c = Parent; c != null; c = c.Parent)
+            {
+                ScrollableControl s = c as ScrollableControl;
+                if (s != null && s.AutoScroll && s.VerticalScroll.Visible) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Mausrad verbraucht: nicht an die Seite weitergeben.</summary>
+        protected static void WheelHandled(MouseEventArgs e)
+        {
+            HandledMouseEventArgs h = e as HandledMouseEventArgs;
+            if (h != null) h.Handled = true;
+        }
     }
 
     /// <summary>Ein-/Aus-Schalter im Windows-11-Stil.</summary>
@@ -330,7 +352,11 @@ namespace DockPilot
 
         protected override void OnMouseWheel(MouseEventArgs e)
         {
-            Value += e.Delta > 0 ? Step : -Step;
+            if (!WheelScrollsPage())
+            {
+                Value += e.Delta > 0 ? Step : -Step;
+                WheelHandled(e);
+            }
             base.OnMouseWheel(e);
         }
 
@@ -460,7 +486,11 @@ namespace DockPilot
 
         protected override void OnMouseWheel(MouseEventArgs e)
         {
-            Value += e.Delta > 0 ? 5 : -5;
+            if (!WheelScrollsPage())
+            {
+                Value += e.Delta > 0 ? 5 : -5;
+                WheelHandled(e);
+            }
             base.OnMouseWheel(e);
         }
 

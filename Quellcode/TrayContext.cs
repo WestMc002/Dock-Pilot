@@ -32,6 +32,7 @@ namespace DockPilot
         private readonly System.Windows.Forms.Timer _autoRetry; // automatisches Update verschoben: in 5 Minuten erneut versuchen
         private SettingsForm _form;
         private readonly ContextMenuStrip _trayMenu;
+        private Point _menuAnchor;
         private bool _balloonIsUpdate;
         private string _notifiedVersion;
 
@@ -83,14 +84,26 @@ namespace DockPilot
             _tray.Icon = _trayIcon;
             _tray.Text = AppInfo.Name;
             _trayMenu = new ContextMenuStrip();
+            KeepOpenForToggles(_trayMenu);
             _trayMenu.Opening += delegate (object sender, System.ComponentModel.CancelEventArgs e)
             {
                 BuildTrayMenu(); // jedes Mal frisch: Design, Akzentfarbe und Zustände aktuell
+                _menuAnchor = Cursor.Position;
                 e.Cancel = false;
             };
-            _trayMenu.Opened += delegate { MenuHelper.RoundCorners(_trayMenu); };
+            _trayMenu.Opened += delegate
+            {
+                // bei mehreren Bildschirmen nicht auf den Nachbarbildschirm ragen (globale Vorgabe)
+                MenuHelper.KeepOnScreen(_trayMenu, _menuAnchor);
+                MenuHelper.RoundCorners(_trayMenu);
+            };
             _tray.ContextMenuStrip = _trayMenu;
+            // Linksklick und Doppelklick = Einstellungen, Rechtsklick = Menü
             _tray.MouseClick += delegate (object s, MouseEventArgs e)
+            {
+                if (e.Button == MouseButtons.Left) ShowSettings();
+            };
+            _tray.MouseDoubleClick += delegate (object s, MouseEventArgs e)
             {
                 if (e.Button == MouseButtons.Left) ShowSettings();
             };
@@ -132,7 +145,7 @@ namespace DockPilot
                 string result = Updater.LastResult(Program.UpdateAttempt);
                 // kurze, verständliche Meldung; der technische Text steht im Fehlerprotokoll
                 if (result != null && result.StartsWith("OK "))
-                    _tray.ShowBalloonTip(6000, Ui.Get(TextId.UpdatedTitle), Ui.Get(TextId.UpdatedText, result.Substring(2).Trim()), ToolTipIcon.Info);
+                    _tray.ShowBalloonTip(6000, Ui.Get(TextId.UpdatedTitle), Ui.Get(TextId.UpdatedText, AppInfo.ShortVersion(result.Substring(2).Trim())), ToolTipIcon.Info);
                 else if (result != null && result.StartsWith("ZURUECK"))
                     _tray.ShowBalloonTip(6000, Ui.Get(TextId.RestoredTitle), Ui.Get(TextId.RestoredText), ToolTipIcon.Info);
                 else if (result != null)
@@ -561,49 +574,50 @@ namespace DockPilot
             MenuBuilder mb = new MenuBuilder(_trayMenu);
             ToolStripItemCollection items = mb.Menu.Items;
 
+            // ---------- Kopf: Icon, Name, Version, Status (einheitlicher Aufbau, Referenz Wake on LAN 1.91) ----------
             Image icon = null;
             try { icon = Theme.IconToBitmap(_appIcon, (int)(64 * mb.Scale)); } catch { }
             MenuHeader header = new MenuHeader(mb.Colors, mb.Scale, icon);
             header.Title = AppInfo.Name;
-            Version v = Assembly.GetExecutingAssembly().GetName().Version;
-            header.Version = "v" + v.Major + "." + v.Minor;
-            int count = 0;
-            foreach (DockItem it in _dock.Items) if (!it.IsSeparator) count++;
-            header.Status = (_settings.AutoHide ? Ui.Get(TextId.StatusAutoHide) : Ui.Get(TextId.StatusAlwaysVisible)) + " · " + Ui.Get(TextId.ItemCount, count);
-            header.StatusColor = Color.FromArgb(34, 160, 80);
-            header.Size = header.GetPreferredSize(Size.Empty);
+            header.Badge = !Demo.Active && Autostart.IsElevated ? "ADMIN" : null;
+            // neue Version auch im Kopf: "v1.93 → 1.94" in Akzentfarbe
+            ReleaseInfo update = Demo.Active ? null : Updater.Available;
+            header.VersionHighlight = update != null;
+            header.Version = "v" + AppInfo.DisplayVersion + (update != null ? " \u2192 " + AppInfo.ShortVersion(update.Version) : "");
+            SetHeaderStatus(header);
             items.Add(header);
             mb.Separator();
 
-            ReleaseInfo update = Updater.Available;
-            if (update != null)
-            {
-                GlyphMenuItem upd = mb.Item(Ui.Get(TextId.InstallUpdateMenu, update.Version), MenuHelper.Download,
-                    delegate { Updater.InstallInteractive(VisibleForm, _invoker, null); });
-                upd.Font = new Font(mb.Menu.Font, FontStyle.Bold);
-                items.Add(upd);
-                mb.Separator();
-            }
-
+            // ---------- Einstellungen (kein Hauptfenster: fett wie ein Klick auf das Symbol) ----------
             GlyphMenuItem settings = mb.Item(Ui.Get(TextId.SettingsMenu), MenuHelper.Settings, ShowSettings);
             settings.Font = new Font(mb.Menu.Font, FontStyle.Bold);
             items.Add(settings);
+            mb.Separator();
 
-            GlyphMenuItem hide = mb.Item(Ui.Get(TextId.AutoHide), '', delegate
+            // ---------- Funktionen ----------
+            GlyphMenuItem hide = null;
+            hide = mb.Item(Ui.Get(TextId.AutoHide), '\uE73F', delegate
             {
                 _settings.AutoHide = !_settings.AutoHide;
                 _settings.Save();
                 _dock.ApplySettings();
                 SyncDocks(null);
+                // Menü bleibt offen: Schalter und Status sofort neu zeichnen
+                hide.ToggleOn = _settings.AutoHide;
+                SetHeaderStatus(header);
+                _trayMenu.Invalidate();
             });
             MenuBuilder.MakeToggle(hide, _settings.AutoHide);
             items.Add(hide);
 
-            GlyphMenuItem lockItem = mb.Item(Ui.Get(TextId.LockItems), '', delegate
+            GlyphMenuItem lockItem = null;
+            lockItem = mb.Item(Ui.Get(TextId.LockItems), '\uE72E', delegate
             {
                 _settings.Locked = !_settings.Locked;
                 _settings.Save();
                 SyncDocks(null);
+                lockItem.ToggleOn = _settings.Locked;
+                _trayMenu.Invalidate();
             });
             MenuBuilder.MakeToggle(lockItem, _settings.Locked);
             items.Add(lockItem);
@@ -626,23 +640,59 @@ namespace DockPilot
                 del.Enabled = _settings.Profile.Length > 0;
                 sub.Add(del);
             }));
+            items.Add(mb.Item(Ui.Get(TextId.ImportRocketDockMenu), '\uE8B5', delegate { ImportInteractive(VisibleForm); }));
+            items.Add(mb.Item(Ui.Get(TextId.OpenDataFolder), MenuHelper.Folder, delegate { Shell.Open(Settings.DataDirectory, "", ""); }));
+            mb.Separator();
 
-            bool autoOn = Autostart.IsEnabled;
-            GlyphMenuItem auto = mb.Item(Ui.Get(TextId.StartWithWindows), MenuHelper.Startup, delegate
+            // ---------- Programm-Schalter ----------
+            GlyphMenuItem auto = null;
+            auto = mb.Item(Ui.Get(TextId.StartWithWindows), MenuHelper.Startup, delegate
             {
-                if (!Autostart.Set(!autoOn))
+                if (Demo.Active) return;
+                if (!Autostart.Set(!Autostart.IsEnabled))
                     MessageBox.Show(Ui.Get(TextId.AutostartFailed), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                auto.ToggleOn = Autostart.IsEnabled;
+                _trayMenu.Invalidate();
             });
-            MenuBuilder.MakeToggle(auto, autoOn);
+            MenuBuilder.MakeToggle(auto, Demo.Active || Autostart.IsEnabled);
             items.Add(auto);
             mb.Separator();
 
-            items.Add(mb.Item(Ui.Get(TextId.ImportRocketDockMenu), '', delegate { ImportInteractive(VisibleForm); }));
-            items.Add(mb.Item(Ui.Get(TextId.OpenDataFolder), MenuHelper.Folder, delegate { Shell.Open(Settings.DataDirectory, "", ""); }));
-            mb.Separator();
+            // ---------- Update (nur bei neuer Version), Info, Beenden ----------
+            if (update != null)
+            {
+                GlyphMenuItem upd = mb.Item(Ui.Get(TextId.InstallUpdateMenu, AppInfo.ShortVersion(update.Version)), MenuHelper.Download,
+                    delegate { Updater.InstallInteractive(VisibleForm, _invoker, null); });
+                upd.Font = new Font(mb.Menu.Font, FontStyle.Bold);
+                items.Add(upd);
+            }
             items.Add(mb.Item(Ui.Get(TextId.AboutMenu), MenuHelper.Info, delegate { AboutDialog.ShowFor(VisibleForm); }));
             items.Add(mb.Item(Ui.Get(TextId.Exit), MenuHelper.Power, ExitApp));
             mb.End();
+        }
+
+        /// <summary>Status im Kopf des Tray-Menüs (grün: Dock aktiv).</summary>
+        private void SetHeaderStatus(MenuHeader header)
+        {
+            int count = 0;
+            foreach (DockItem it in _dock.Items) if (!it.IsSeparator) count++;
+            header.Status = (_settings.AutoHide ? Ui.Get(TextId.StatusAutoHide) : Ui.Get(TextId.StatusAlwaysVisible)) + " · " + Ui.Items(count);
+            header.StatusColor = MenuHeader.StatusActive;
+            header.Size = header.GetPreferredSize(Size.Empty);
+        }
+
+        /// <summary>Schalter im Tray-Menü lassen das Menü offen (globale Vorgabe).</summary>
+        private static void KeepOpenForToggles(ContextMenuStrip menu)
+        {
+            menu.Closing += delegate (object sender, ToolStripDropDownClosingEventArgs e)
+            {
+                if (e.CloseReason != ToolStripDropDownCloseReason.ItemClicked) return;
+                foreach (ToolStripItem i in menu.Items)
+                {
+                    GlyphMenuItem g = i as GlyphMenuItem;
+                    if (g != null && g.IsToggle && g.Selected && g.Enabled) { e.Cancel = true; return; }
+                }
+            };
         }
 
         private void NotifyUpdate()
@@ -651,8 +701,8 @@ namespace DockPilot
             if (r == null || r.Version == _notifiedVersion) return;
             _notifiedVersion = r.Version;
             _balloonIsUpdate = true;
-            _tray.ShowBalloonTip(10000, Ui.Get(TextId.UpdateAvailableTitle, r.Version),
-                Ui.Get(TextId.UpdateAvailableText, AppInfo.Version), ToolTipIcon.Info);
+            _tray.ShowBalloonTip(10000, Ui.Get(TextId.UpdateAvailableTitle, AppInfo.ShortVersion(r.Version)),
+                Ui.Get(TextId.UpdateAvailableText, AppInfo.DisplayVersion), ToolTipIcon.Info);
         }
 
         private void ShowSettings()
@@ -663,6 +713,7 @@ namespace DockPilot
                 _form.TestHotkey = _dock.TestHotkey;
                 _form.ImportRocketDock = ImportInteractive;
                 _form.ImportBackup = ImportBackup;
+                _form.ExitRequested += delegate { ExitApp(); };
                 _form.Saved += delegate (object sender, EventArgs e)
                 {
                     _dock.ApplySettings();

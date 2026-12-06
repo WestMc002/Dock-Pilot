@@ -18,6 +18,19 @@ namespace DockPilot
     {
         public const string Name = "Dock Pilot";
 
+        /// <summary>Angezeigte Version: nur Haupt.Neben (z. B. 1.94); das Datum bleibt intern (Dateiversion, Tooltip im Info-Fenster).</summary>
+        public static string DisplayVersion
+        {
+            get { return ShortVersion(Version); }
+        }
+
+        /// <summary>"1.94.2026.1204" → "1.94"; kurze Nummern bleiben unverändert.</summary>
+        public static string ShortVersion(string version)
+        {
+            string[] parts = (version ?? "").Split('.');
+            return parts.Length > 2 ? parts[0] + "." + parts[1] : version ?? "";
+        }
+
         public static string ExeDirectory
         {
             get { return Path.GetDirectoryName(Application.ExecutablePath); }

@@ -220,20 +220,20 @@ namespace DockPilot
                 if (_installError != null)
                 {
                     // automatisches Aktualisieren ist gescheitert: Kurzmeldung mit „Details“ statt der letzten Prüfung
-                    UpdateStatus broken = new UpdateStatus(UpdateKind.Available, Ui.Get(TextId.VersionAvailable, Available.Version), Ui.Get(TextId.UpdateFailedShort));
+                    UpdateStatus broken = new UpdateStatus(UpdateKind.Available, Ui.Get(TextId.VersionAvailable, AppInfo.ShortVersion(Available.Version)), Ui.Get(TextId.UpdateFailedShort));
                     broken.More = _installError;
                     return broken;
                 }
                 if (Available.Problem != null)
                 {
                     // neue Version da, aber nicht (gültig) signiert: wird nicht installiert
-                    UpdateStatus unsigned = new UpdateStatus(UpdateKind.Available, Ui.Get(TextId.VersionAvailable, Available.Version), Available.Problem);
+                    UpdateStatus unsigned = new UpdateStatus(UpdateKind.Available, Ui.Get(TextId.VersionAvailable, AppInfo.ShortVersion(Available.Version)), Available.Problem);
                     unsigned.More = Available.ProblemDetail;
                     return unsigned;
                 }
                 if (string.IsNullOrEmpty(Available.ZipUrl))
-                    return new UpdateStatus(UpdateKind.Available, Ui.Get(TextId.VersionAvailable, Available.Version), Ui.Get(TextId.NoZipShort)); // Knopf: Release-Seite
-                return new UpdateStatus(UpdateKind.Available, Ui.Get(TextId.VersionAvailable, Available.Version), lastText);
+                    return new UpdateStatus(UpdateKind.Available, Ui.Get(TextId.VersionAvailable, AppInfo.ShortVersion(Available.Version)), Ui.Get(TextId.NoZipShort)); // Knopf: Release-Seite
+                return new UpdateStatus(UpdateKind.Available, Ui.Get(TextId.VersionAvailable, AppInfo.ShortVersion(Available.Version)), lastText);
             }
             // noch nichts Fertiges veröffentlicht: neutral melden, das ist kein Fehler
             if (_error == NoRelease) return new UpdateStatus(UpdateKind.Unknown, Ui.Get(TextId.OnlyPreviews), Ui.Get(TextId.NoFinalVersion)); // beide Zeilen kurz: wenig Platz
@@ -1730,7 +1730,7 @@ namespace DockPilot
             {
                 // nicht mit Administratorrechten aktualisieren, sondern mit normalen Rechten neu starten und dort installieren
                 if (MessageBox.Show(owner,
-                    Ui.Get(TextId.AskRestartUnelevated, release.Version),
+                    Ui.Get(TextId.AskRestartUnelevated, AppInfo.ShortVersion(release.Version)),
                     "Update", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                 if (RestartUnelevated(owner == null))
                 {
@@ -1752,7 +1752,7 @@ namespace DockPilot
                 return;
             }
             if (MessageBox.Show(owner,
-                Ui.Get(TextId.AskUpdateNow, release.Version),
+                Ui.Get(TextId.AskUpdateNow, AppInfo.ShortVersion(release.Version)),
                 "Update", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
 
             bool tray = owner == null; // ohne sichtbares Einstellungsfenster: nach dem Update nur im Infobereich

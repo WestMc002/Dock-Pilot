@@ -43,7 +43,7 @@ namespace DockPilot
             Controls.Add(subtitle);
 
             VersionPill version = new VersionPill();
-            version.Text = Ui.Get(TextId.VersionX, AppInfo.Version);
+            version.Text = Ui.Get(TextId.VersionX, AppInfo.DisplayVersion);
             int vw;
             using (Font vf = Theme.UiFont(10.5f * _sc, FontStyle.Regular))
                 vw = TextRenderer.MeasureText(version.Text, vf, Size.Empty, np).Width + S(16);
@@ -61,7 +61,7 @@ namespace DockPilot
                 Updater.InstallInteractive(this, this, delegate (bool busy)
                 {
                     _bar.Install.Enabled = _bar.Page.Enabled = _bar.Later.Enabled = !busy;
-                    if (busy) _bar.Text = Ui.Get(TextId.LoadingVersion, Updater.Available.Version);
+                    if (busy) _bar.Text = Ui.Get(TextId.LoadingVersion, AppInfo.ShortVersion(Updater.Available.Version));
                     else ShowUpdateBar(true);
                     _bar.Invalidate();
                 });
@@ -73,7 +73,7 @@ namespace DockPilot
             int top = S(88);
             // Navigation links (eine Seite je Bereich, Vorlage: Wake on LAN / Monitor Dimmer), Inhalt rechts daneben.
             // Angepinnt schiebt sie den Inhalt, sonst liegt sie ausgeklappt über dem Inhalt.
-            int pageH = RY(432); // höchste Seite (Symbole) + Rand; mit _rowF etwas mehr Luft zwischen den Zeilen
+            int pageH = RY(432); // Höhe der Seiten; längere Seiten haben eine Bildlaufleiste (mit _rowF etwas höher, wenn der Bildschirm Platz hat)
             int contentX = _navSpace + S(28);
             int colW = S(ContentW);
             _nav = new NavList(_sc);
@@ -82,18 +82,18 @@ namespace DockPilot
             Controls.Add(_nav);
 
             // --- Seiten (je eine Methode weiter unten)
-            ToolTip tip = new ModernToolTip();
-            Card pos = PagePosition(tip, contentX, top, colW, pageH);
-            Card docks = PageDocks(tip, contentX, top, colW, pageH);
-            Card icons = PageSymbole(tip, contentX, top, colW, pageH);
-            Card zoomCard = PageZoom(tip, contentX, top, colW, pageH);
-            Card effects = PageEffekte(tip, contentX, top, colW, pageH);
-            Card label = PageBeschriftung(tip, contentX, top, colW, pageH);
-            Card menus = PageOrdnermenues(tip, contentX, top, colW, pageH);
-            Card behave = PageVerhalten(tip, contentX, top, colW, pageH);
-            Card general = PageAllgemein(tip, contentX, top, colW, pageH);
+            _tip = new ModernToolTip();
+            PageHost pos = PagePosition(contentX, top, colW, pageH);
+            PageHost docks = PageDocks(contentX, top, colW, pageH);
+            PageHost icons = PageSymbole(contentX, top, colW, pageH);
+            PageHost zoomCard = PageZoom(contentX, top, colW, pageH);
+            PageHost effects = PageEffekte(contentX, top, colW, pageH);
+            PageHost label = PageBeschriftung(contentX, top, colW, pageH);
+            PageHost menus = PageOrdnermenues(contentX, top, colW, pageH);
+            PageHost behave = PageVerhalten(contentX, top, colW, pageH);
+            PageHost general = PageAllgemein(contentX, top, colW, pageH);
 
-            _pages = new Card[] { pos, docks, icons, zoomCard, effects, label, menus, behave, general };
+            _pages = new PageHost[] { pos, docks, icons, zoomCard, effects, label, menus, behave, general };
             _nav.Add('\uE7F4', Ui.Get(TextId.PagePosition));
             _nav.Add('\uE71D', Ui.Get(TextId.PageMoreDocks));
             _nav.Add('\uE8A9', Ui.Get(TextId.PageIcons));
@@ -111,6 +111,7 @@ namespace DockPilot
             };
             _nav.PinClicked += delegate { SetNavPinned(!_original.NavPinned); };
             _nav.ExtrasClicked += delegate { ShowExtrasMenu(); };
+            _nav.ExitClicked += delegate { QuitProgram(); };
             _navTimer.Tick += delegate
             {
                 // ausgeklappt, nicht angepinnt: wieder einklappen, sobald die Maus die Navigation verlässt
@@ -146,7 +147,7 @@ namespace DockPilot
             _error.Tag = "error";
             _error.Bounds = new Rectangle(contentX, by, _btnCancel.Left - S(12) - contentX, S(34));
             Controls.Add(_error);
-            _content = new Control[] { pos, docks, icons, zoomCard, effects, label, behave, general, _btnCancel, _btnSave, _error };
+            _content = new Control[] { pos, docks, icons, zoomCard, effects, label, menus, behave, general, _btnCancel, _btnSave, _error };
             _btnCancel.Click += delegate { _discard = true; Close(); }; // Abbrechen verwirft ohne Rückfrage
             _btnSave.Click += delegate { Save(); };
 
@@ -167,38 +168,40 @@ namespace DockPilot
         }
 
         /// <summary>Seite: Position</summary>
-        private Card PagePosition(ToolTip tip, int contentX, int top, int colW, int pageH)
+        private PageHost PagePosition(int contentX, int top, int colW, int pageH)
         {
-            Card pos = MakeCard(Ui.Get(TextId.PagePosition), new Rectangle(contentX, top, colW, RY(300)));
+            PageHost page = NewPage(contentX, top, colW, pageH);
+            Card pos = AddCard(page, Ui.Get(TextId.PagePosition), 6);
             _monitor = MakeChoice(S(176));
             _monitor.Choices = MonitorNames();
-            AddRow(pos, Ui.Get(TextId.Screen), _monitor, RY(54));
+            AddRow(pos, Ui.Get(TextId.Screen), Ui.Get(TextId.InfoScreen), _monitor, Row(0));
             _edge = MakeChoice(S(132));
             _edge.Choices = new[] { Ui.Get(TextId.EdgeTop), Ui.Get(TextId.EdgeBottom), Ui.Get(TextId.EdgeLeft), Ui.Get(TextId.EdgeRight) };
-            AddRow(pos, Ui.Get(TextId.ScreenEdge), _edge, RY(96));
+            AddRow(pos, Ui.Get(TextId.ScreenEdge), Ui.Get(TextId.InfoScreenEdge), _edge, Row(1));
             _edgeDist = MakeStepper(0, 400, "px");
-            AddRow(pos, Ui.Get(TextId.EdgeDistance), _edgeDist, RY(138));
+            AddRow(pos, Ui.Get(TextId.EdgeDistance), Ui.Get(TextId.InfoEdgeDistance), _edgeDist, Row(2));
             _offset = MakeStepper(-100, 100, "%");
-            Label offLabel = AddRow(pos, Ui.Get(TextId.Centering), _offset, RY(180));
-            tip.SetToolTip(offLabel, Ui.Get(TextId.TipCentering));
+            Label offLabel = AddRow(pos, Ui.Get(TextId.Centering), Ui.Get(TextId.InfoCentering), _offset, Row(3));
+            _tip.SetToolTip(offLabel, Ui.Get(TextId.TipCentering));
             _onTop = MakeToggle();
-            Label topLabel = AddRow(pos, Ui.Get(TextId.AlwaysOnTop), _onTop, RY(226));
-            tip.SetToolTip(topLabel, Ui.Get(TextId.TipAlwaysOnTop));
+            Label topLabel = AddRow(pos, Ui.Get(TextId.AlwaysOnTop), Ui.Get(TextId.InfoAlwaysOnTop), _onTop, Row(4));
+            _tip.SetToolTip(topLabel, Ui.Get(TextId.TipAlwaysOnTop));
             _raise = MakeToggle();
-            Label raiseLabel = AddRow(pos, Ui.Get(TextId.MouseRaises), _raise, RY(262));
-            tip.SetToolTip(raiseLabel, Ui.Get(TextId.TipMouseRaises));
-            return pos;
+            Label raiseLabel = AddRow(pos, Ui.Get(TextId.MouseRaises), Ui.Get(TextId.InfoMouseRaises), _raise, Row(5));
+            _tip.SetToolTip(raiseLabel, Ui.Get(TextId.TipMouseRaises));
+            return page;
         }
 
         /// <summary>Seite: Weitere Docks (Dock 2 und 3 mit eigenen Einträgen, eigener Position und Symbolgröße)</summary>
-        private Card PageDocks(ToolTip tip, int contentX, int top, int colW, int pageH)
+        private PageHost PageDocks(int contentX, int top, int colW, int pageH)
         {
-            Card docks = MakeCard(Ui.Get(TextId.PageMoreDocks), new Rectangle(contentX, top, colW, RY(388)));
+            PageHost page = NewPage(contentX, top, colW, pageH);
+            Card docks = AddCard(page, Ui.Get(TextId.PageMoreDocks), 8);
             _dockPick = MakeChoice(S(132));
             _dockPick.Choices = new[] { "Dock 2", "Dock 3" };
             _dockPick.SelectedIndex = 0;
-            Label pickLabel = AddRow(docks, Ui.Get(TextId.DockLabel), _dockPick, RY(54));
-            tip.SetToolTip(pickLabel, Ui.Get(TextId.TipMoreDocks));
+            Label pickLabel = AddRow(docks, Ui.Get(TextId.DockLabel), Ui.Get(TextId.InfoDockPick), _dockPick, Row(0));
+            _tip.SetToolTip(pickLabel, Ui.Get(TextId.TipMoreDocks));
             _dockPick.SelectionChanged += delegate
             {
                 if (_extraLoading || _dockPick.SelectedIndex == _extraShown) return;
@@ -206,8 +209,8 @@ namespace DockPilot
                 ShowExtra(_dockPick.SelectedIndex);
             };
             _xEnabled = MakeToggle();
-            Label onLabel = AddRow(docks, Ui.Get(TextId.ShowThisDock), _xEnabled, RY(96));
-            tip.SetToolTip(onLabel, Ui.Get(TextId.TipShowThisDock));
+            Label onLabel = AddRow(docks, Ui.Get(TextId.ShowThisDock), Ui.Get(TextId.InfoShowThisDock), _xEnabled, Row(1));
+            _tip.SetToolTip(onLabel, Ui.Get(TextId.TipShowThisDock));
             _xEnabled.CheckedChanged += delegate
             {
                 // Läge das neue Dock genau auf einem anderen (gleicher Bildschirm, gleicher Rand), sähe man es nicht:
@@ -217,124 +220,140 @@ namespace DockPilot
             };
             _xMonitor = MakeChoice(S(176));
             _xMonitor.Choices = MonitorNames();
-            AddRow(docks, Ui.Get(TextId.Screen), _xMonitor, RY(138));
+            AddRow(docks, Ui.Get(TextId.Screen), Ui.Get(TextId.InfoScreen), _xMonitor, Row(2));
             _xEdge = MakeChoice(S(132));
             _xEdge.Choices = new[] { Ui.Get(TextId.EdgeTop), Ui.Get(TextId.EdgeBottom), Ui.Get(TextId.EdgeLeft), Ui.Get(TextId.EdgeRight) };
-            AddRow(docks, Ui.Get(TextId.ScreenEdge), _xEdge, RY(180));
+            AddRow(docks, Ui.Get(TextId.ScreenEdge), Ui.Get(TextId.InfoScreenEdge), _xEdge, Row(3));
             _xDist = MakeStepper(0, 400, "px");
-            AddRow(docks, Ui.Get(TextId.EdgeDistance), _xDist, RY(222));
+            AddRow(docks, Ui.Get(TextId.EdgeDistance), Ui.Get(TextId.InfoEdgeDistance), _xDist, Row(4));
             _xOffset = MakeStepper(-100, 100, "%");
-            Label offLabel = AddRow(docks, Ui.Get(TextId.Centering), _xOffset, RY(264));
-            tip.SetToolTip(offLabel, Ui.Get(TextId.TipCentering));
+            Label offLabel = AddRow(docks, Ui.Get(TextId.Centering), Ui.Get(TextId.InfoCentering), _xOffset, Row(5));
+            _tip.SetToolTip(offLabel, Ui.Get(TextId.TipCentering));
             _xIcon = MakeStepper(16, 128, "px");
-            AddRow(docks, Ui.Get(TextId.IconSize), _xIcon, RY(306));
+            AddRow(docks, Ui.Get(TextId.IconSize), Ui.Get(TextId.InfoXIconSize), _xIcon, Row(6));
             _xZoom = MakeStepper(16, 256, "px");
-            Label zoomLabel = AddRow(docks, Ui.Get(TextId.ZoomSize), _xZoom, RY(348));
-            tip.SetToolTip(zoomLabel, Ui.Get(TextId.TipZoomSizeX));
+            Label zoomLabel = AddRow(docks, Ui.Get(TextId.ZoomSize), Ui.Get(TextId.InfoZoomSize), _xZoom, Row(7));
+            _tip.SetToolTip(zoomLabel, Ui.Get(TextId.TipZoomSizeX));
             _xIcon.ValueChanged += delegate { if (!_extraLoading && _xZoom.Value < _xIcon.Value) _xZoom.Value = _xIcon.Value; };
             _xZoom.ValueChanged += delegate { if (!_extraLoading && _xZoom.Value < _xIcon.Value) _xIcon.Value = _xZoom.Value; };
-            return docks;
+            return page;
         }
 
-        /// <summary>Seite: Symbole (Symbole und Aussehen der Leiste)</summary>
-        private Card PageSymbole(ToolTip tip, int contentX, int top, int colW, int pageH)
+        /// <summary>Seite: Symbole (Symbole und Aussehen der Leiste, Ordner für eigene Symbole)</summary>
+        private PageHost PageSymbole(int contentX, int top, int colW, int pageH)
         {
-            Card icons = MakeCard(Ui.Get(TextId.PageIcons), new Rectangle(contentX, top, colW, RY(430)));
+            PageHost page = NewPage(contentX, top, colW, pageH);
+            Card icons = AddCard(page, Ui.Get(TextId.PageIcons), 10);
             _iconSize = MakeStepper(16, 128, "px");
-            AddRow(icons, Ui.Get(TextId.IconSize), _iconSize, RY(54));
+            AddRow(icons, Ui.Get(TextId.IconSize), Ui.Get(TextId.InfoIconSize), _iconSize, Row(0));
             _spacing = MakeStepper(0, 30, "px");
-            Label spLabel = AddRow(icons, Ui.Get(TextId.IconSpacing), _spacing, RY(96));
-            tip.SetToolTip(spLabel, Ui.Get(TextId.TipIconSpacing));
+            Label spLabel = AddRow(icons, Ui.Get(TextId.IconSpacing), Ui.Get(TextId.InfoIconSpacing), _spacing, Row(1));
+            _tip.SetToolTip(spLabel, Ui.Get(TextId.TipIconSpacing));
             _running = MakeToggle();
-            AddRow(icons, Ui.Get(TextId.MarkRunning), _running, RY(138));
+            AddRow(icons, Ui.Get(TextId.MarkRunning), Ui.Get(TextId.InfoMarkRunning), _running, Row(2));
             _unpinned = MakeToggle();
-            Label upLabel = AddRow(icons, Ui.Get(TextId.ShowUnpinned), _unpinned, RY(180));
-            tip.SetToolTip(upLabel, Ui.Get(TextId.TipShowUnpinned));
+            Label upLabel = AddRow(icons, Ui.Get(TextId.ShowUnpinned), Ui.Get(TextId.InfoShowUnpinned), _unpinned, Row(3));
+            _tip.SetToolTip(upLabel, Ui.Get(TextId.TipShowUnpinned));
             _preview = MakeToggle();
-            Label pvLabel = AddRow(icons, Ui.Get(TextId.WindowPreview), _preview, RY(222));
-            tip.SetToolTip(pvLabel, Ui.Get(TextId.TipWindowPreview));
+            Label pvLabel = AddRow(icons, Ui.Get(TextId.WindowPreview), Ui.Get(TextId.InfoWindowPreview), _preview, Row(4));
+            _tip.SetToolTip(pvLabel, Ui.Get(TextId.TipWindowPreview));
             _reflection = MakeToggle();
-            Label rfLabel = AddRow(icons, Ui.Get(TextId.Reflection), _reflection, RY(264));
-            tip.SetToolTip(rfLabel, Ui.Get(TextId.TipReflection));
+            Label rfLabel = AddRow(icons, Ui.Get(TextId.Reflection), Ui.Get(TextId.InfoReflection), _reflection, Row(5));
+            _tip.SetToolTip(rfLabel, Ui.Get(TextId.TipReflection));
             _shelfVisible = MakeToggle();
             _shelfVisible.CheckedChanged += delegate { if (_raise != null) UpdateEnabled(); };
-            Label svLabel = AddRow(icons, Ui.Get(TextId.ShowShelf), _shelfVisible, RY(306));
-            tip.SetToolTip(svLabel, Ui.Get(TextId.TipShowShelf));
+            Label svLabel = AddRow(icons, Ui.Get(TextId.ShowShelf), Ui.Get(TextId.InfoShowShelf), _shelfVisible, Row(6));
+            _tip.SetToolTip(svLabel, Ui.Get(TextId.TipShowShelf));
             _shelfOpacity = MakeStepper(10, 100, "%");
             _shelfOpacity.Step = 5;
-            AddRow(icons, Ui.Get(TextId.ShelfOpacity), _shelfOpacity, RY(348));
+            AddRow(icons, Ui.Get(TextId.ShelfOpacity), Ui.Get(TextId.InfoShelfOpacity), _shelfOpacity, Row(7));
             _shelfRadius = MakeStepper(0, 40, "px");
-            Label srLabel = AddRow(icons, Ui.Get(TextId.ShelfRadius), _shelfRadius, RY(390));
-            tip.SetToolTip(srLabel, Ui.Get(TextId.TipShelfRadius));
-            return icons;
+            Label srLabel = AddRow(icons, Ui.Get(TextId.ShelfRadius), Ui.Get(TextId.InfoShelfRadius), _shelfRadius, Row(8));
+            _tip.SetToolTip(srLabel, Ui.Get(TextId.TipShelfRadius));
+            ModernButton pack = new ModernButton();
+            pack.Text = Ui.Get(TextId.Open);
+            pack.Size = new Size(S(130), S(30));
+            Label packLabel = AddRow(icons, Ui.Get(TextId.CustomIcons), Ui.Get(TextId.InfoCustomIcons), pack, Row(9));
+            _tip.SetToolTip(packLabel, Ui.Get(TextId.TipCustomIcons));
+            pack.Click += delegate
+            {
+                try { Directory.CreateDirectory(Settings.IconDirectory); } catch { }
+                Shell.Open(Settings.IconDirectory, "", "");
+            };
+            return page;
         }
 
         /// <summary>Seite: Zoom</summary>
-        private Card PageZoom(ToolTip tip, int contentX, int top, int colW, int pageH)
+        private PageHost PageZoom(int contentX, int top, int colW, int pageH)
         {
-            Card zoomCard = MakeCard(Ui.Get(TextId.PageZoom), new Rectangle(contentX, top, colW, RY(388)));
+            PageHost page = NewPage(contentX, top, colW, pageH);
+            Card zoomCard = AddCard(page, Ui.Get(TextId.PageZoom), 8);
             _zoomMode = MakeChoice(S(150));
             _zoomMode.SelectionChanged += delegate { if (_raise != null) UpdateEnabled(); };
             _zoomMode.Choices = new[] { Ui.Get(TextId.ZoomAuto), Ui.Get(TextId.ZoomBubble), Ui.Get(TextId.ZoomSoftBubble), Ui.Get(TextId.ZoomMagnifier), Ui.Get(TextId.ZoomLift), Ui.Get(TextId.ZoomPulse), Ui.Get(TextId.Off) };
-            Label zmLabel = AddRow(zoomCard, Ui.Get(TextId.ZoomEffect), _zoomMode, RY(54));
-            tip.SetToolTip(zmLabel, Ui.Get(TextId.TipZoomEffect));
+            Label zmLabel = AddRow(zoomCard, Ui.Get(TextId.ZoomEffect), Ui.Get(TextId.InfoZoomEffect), _zoomMode, Row(0));
+            _tip.SetToolTip(zmLabel, Ui.Get(TextId.TipZoomEffect));
             _zoomSize = MakeStepper(16, 256, "px");
-            AddRow(zoomCard, Ui.Get(TextId.ZoomSize), _zoomSize, RY(96));
+            AddRow(zoomCard, Ui.Get(TextId.ZoomSize), Ui.Get(TextId.InfoZoomSize), _zoomSize, Row(1));
             _zoomWidth = MakeStepper(1, 6, null);
-            Label zwLabel = AddRow(zoomCard, Ui.Get(TextId.ZoomNeighbors), _zoomWidth, RY(138));
-            tip.SetToolTip(zwLabel, Ui.Get(TextId.TipZoomNeighbors));
+            Label zwLabel = AddRow(zoomCard, Ui.Get(TextId.ZoomNeighbors), Ui.Get(TextId.InfoZoomNeighbors), _zoomWidth, Row(2));
+            _tip.SetToolTip(zwLabel, Ui.Get(TextId.TipZoomNeighbors));
             _keepWidth = MakeToggle();
             _keepWidth.CheckedChanged += delegate { if (_raise != null) UpdateEnabled(); };
-            Label kwLabel = AddRow(zoomCard, Ui.Get(TextId.KeepWidth), _keepWidth, RY(180));
-            tip.SetToolTip(kwLabel, Ui.Get(TextId.TipKeepWidth));
+            Label kwLabel = AddRow(zoomCard, Ui.Get(TextId.KeepWidth), Ui.Get(TextId.InfoKeepWidth), _keepWidth, Row(3));
+            _tip.SetToolTip(kwLabel, Ui.Get(TextId.TipKeepWidth));
             _keepMode = MakeChoice(S(150));
             _keepMode.Choices = new[] { Ui.Get(TextId.KeepShrink), Ui.Get(TextId.KeepOverlap) };
-            Label kmLabel = AddRow(zoomCard, Ui.Get(TextId.KeepMode), _keepMode, RY(222));
-            tip.SetToolTip(kmLabel, Ui.Get(TextId.TipKeepMode));
+            Label kmLabel = AddRow(zoomCard, Ui.Get(TextId.KeepMode), Ui.Get(TextId.InfoKeepMode), _keepMode, Row(4));
+            _tip.SetToolTip(kmLabel, Ui.Get(TextId.TipKeepMode));
             _minShrink = MakeStepper(50, 100, "%");
             _minShrink.Step = 5;
-            Label msLabel = AddRow(zoomCard, Ui.Get(TextId.MinShrink), _minShrink, RY(264));
-            tip.SetToolTip(msLabel, Ui.Get(TextId.TipMinShrink));
+            Label msLabel = AddRow(zoomCard, Ui.Get(TextId.MinShrink), Ui.Get(TextId.InfoMinShrink), _minShrink, Row(5));
+            _tip.SetToolTip(msLabel, Ui.Get(TextId.TipMinShrink));
             _reserve = MakeStepper(0, 200, "px");
             _reserve.Step = 4;
-            Label rsLabel = AddRow(zoomCard, Ui.Get(TextId.Reserve), _reserve, RY(306));
-            tip.SetToolTip(rsLabel, Ui.Get(TextId.TipReserve));
+            Label rsLabel = AddRow(zoomCard, Ui.Get(TextId.Reserve), Ui.Get(TextId.InfoReserve), _reserve, Row(6));
+            _tip.SetToolTip(rsLabel, Ui.Get(TextId.TipReserve));
             _edgeGrow = MakeToggle();
-            Label egLabel = AddRow(zoomCard, Ui.Get(TextId.EdgeGrow), _edgeGrow, RY(348));
-            tip.SetToolTip(egLabel, Ui.Get(TextId.TipEdgeGrow));
-            return zoomCard;
+            Label egLabel = AddRow(zoomCard, Ui.Get(TextId.EdgeGrow), Ui.Get(TextId.InfoEdgeGrow), _edgeGrow, Row(7));
+            _tip.SetToolTip(egLabel, Ui.Get(TextId.TipEdgeGrow));
+            return page;
         }
 
         /// <summary>Seite: Effekte (Hervorhebung zusätzlich zum Zoom-Effekt, mit Vorschau)</summary>
-        private Card PageEffekte(ToolTip tip, int contentX, int top, int colW, int pageH)
+        private PageHost PageEffekte(int contentX, int top, int colW, int pageH)
         {
-            Card effects = MakeCard(Ui.Get(TextId.PageEffects), new Rectangle(contentX, top, colW, RY(388)));
+            PageHost page = NewPage(contentX, top, colW, pageH);
+            Card effects = AddCard(page, Ui.Get(TextId.PageEffects), 2);
+            effects.Height = pageH; // die Vorschau füllt die Seite
             _highlight = MakeChoice(S(150));
             _highlight.SelectionChanged += delegate { if (_raise != null) UpdateEnabled(); };
             _highlight.Choices = new[] { Ui.Get(TextId.HlNone), Ui.Get(TextId.HlGlow), Ui.Get(TextId.HlBase), Ui.Get(TextId.HlUnderline), Ui.Get(TextId.HlTint), Ui.Get(TextId.HlTilt), Ui.Get(TextId.HlWobble), Ui.Get(TextId.HlBounce), Ui.Get(TextId.HlFocus), Ui.Get(TextId.HlDesaturate) };
-            Label hlLabel = AddRow(effects, Ui.Get(TextId.Highlight), _highlight, RY(54));
-            tip.SetToolTip(hlLabel, Ui.Get(TextId.TipHighlight));
+            Label hlLabel = AddRow(effects, Ui.Get(TextId.Highlight), Ui.Get(TextId.InfoHighlight), _highlight, Row(0));
+            _tip.SetToolTip(hlLabel, Ui.Get(TextId.TipHighlight));
             _strength = MakeStepper(20, 200, "%");
             _strength.Step = 10;
-            Label stLabel = AddRow(effects, Ui.Get(TextId.Strength), _strength, RY(96));
-            tip.SetToolTip(stLabel, Ui.Get(TextId.TipStrength));
+            Label stLabel = AddRow(effects, Ui.Get(TextId.Strength), Ui.Get(TextId.InfoStrength), _strength, Row(1));
+            _tip.SetToolTip(stLabel, Ui.Get(TextId.TipStrength));
             Label pvTitle = MakeLabel(Ui.Get(TextId.PreviewTitle), 13.5f, false);
             effects.Controls.Add(pvTitle);
-            pvTitle.Location = new Point(S(18), RY(142));
-            tip.SetToolTip(pvTitle, Ui.Get(TextId.TipPreview));
+            pvTitle.Location = new Point(S(18), Row(2) + S(8));
+            _tip.SetToolTip(pvTitle, Ui.Get(TextId.TipPreview));
             _effectPreview = new EffectPreview();
             _effectPreview.Font = Font;
-            _effectPreview.Bounds = new Rectangle(S(12), RY(170), colW - S(24), RY(388) - S(12) - RY(170));
+            int py = Row(2) + S(36);
+            _effectPreview.Bounds = new Rectangle(S(12), py, colW - S(24), pageH - S(12) - py);
             effects.Controls.Add(_effectPreview);
-            return effects;
+            return page;
         }
 
         /// <summary>Seite: Beschriftung</summary>
-        private Card PageBeschriftung(ToolTip tip, int contentX, int top, int colW, int pageH)
+        private PageHost PageBeschriftung(int contentX, int top, int colW, int pageH)
         {
-            Card label = MakeCard(Ui.Get(TextId.PageLabels), new Rectangle(contentX, top, colW, RY(380)));
+            PageHost page = NewPage(contentX, top, colW, pageH);
+            Card label = AddCard(page, Ui.Get(TextId.PageLabels), 7);
             _labels = MakeToggle();
-            AddRow(label, Ui.Get(TextId.ShowLabels), _labels, RY(54));
+            AddRow(label, Ui.Get(TextId.ShowLabels), Ui.Get(TextId.InfoShowLabels), _labels, Row(0));
             _labelFont = MakeChoice(S(240));
             _fontNames = new List<string>();
             try
@@ -349,16 +368,16 @@ namespace DockPilot
             fontChoices.Add(Ui.Get(TextId.WindowsDefault));
             fontChoices.AddRange(_fontNames);
             _labelFont.Choices = fontChoices.ToArray();
-            Label lfLabel = AddRow(label, Ui.Get(TextId.Font), _labelFont, RY(92), S(40));
-            tip.SetToolTip(lfLabel, "Windows-Standard: " + Theme.FontFamilyName + " – die Schrift von Windows 11 (unter Windows 10 Segoe UI).");
+            Label lfLabel = AddRow(label, Ui.Get(TextId.Font), Ui.Get(TextId.InfoFont), _labelFont, Row(1), S(40));
+            _tip.SetToolTip(lfLabel, Ui.Get(TextId.TipFontDefault, Theme.FontFamilyName));
             _labelSize = MakeStepper(9, 32, "px");
-            AddRow(label, Ui.Get(TextId.FontSize), _labelSize, RY(134));
+            AddRow(label, Ui.Get(TextId.FontSize), Ui.Get(TextId.InfoLabelSize), _labelSize, Row(2));
             _labelBold = MakeToggle();
-            AddRow(label, Ui.Get(TextId.Bold), _labelBold, RY(178));
+            AddRow(label, Ui.Get(TextId.Bold), Ui.Get(TextId.InfoBold), _labelBold, Row(3));
             _labelColor = MakeChoice(S(150));
             _labelColor.Choices = new[] { Ui.Get(TextId.ColWhite), Ui.Get(TextId.ColBlack), Ui.Get(TextId.ColWindows), Ui.Get(TextId.ColAccent), Ui.Get(TextId.ColCustom) };
-            Label lcLabel = AddRow(label, Ui.Get(TextId.FontColor), _labelColor, RY(216), S(40));
-            tip.SetToolTip(lcLabel, Ui.Get(TextId.TipFontColor));
+            Label lcLabel = AddRow(label, Ui.Get(TextId.FontColor), Ui.Get(TextId.InfoFontColor), _labelColor, Row(4), S(40));
+            _tip.SetToolTip(lcLabel, Ui.Get(TextId.TipFontColor));
             _labelSwatch = new LabelSwatch(_sc);
             _labelSwatch.Size = new Size(S(32), S(32));
             _labelSwatch.Location = new Point(label.Width - S(18) - _labelSwatch.Width, _labelColor.Top);
@@ -372,129 +391,144 @@ namespace DockPilot
             _labelShadow = MakeSlider();
             _labelShadow.Maximum = 10; // 0 – 100 % in Schritten von 10 %
             _labelShadowValue = MakeValueLabel();
-            Label shLabel = AddRow(label, Ui.Get(TextId.ShadowStrength), _labelShadow, RY(266), S(64));
-            PlaceValue(label, _labelShadowValue, RY(266));
-            tip.SetToolTip(shLabel, Ui.Get(TextId.TipShadowStrength));
+            Label shLabel = AddRow(label, Ui.Get(TextId.ShadowStrength), Ui.Get(TextId.InfoShadowStrength), _labelShadow, Row(5), S(64));
+            PlaceValue(label, _labelShadowValue, Row(5));
+            _tip.SetToolTip(shLabel, Ui.Get(TextId.TipShadowStrength));
             _labelShadowSize = MakeStepper(1, 8, "px");
-            Label ssLabel = AddRow(label, Ui.Get(TextId.ShadowSize), _labelShadowSize, RY(306));
-            tip.SetToolTip(ssLabel, Ui.Get(TextId.TipShadowSize));
+            Label ssLabel = AddRow(label, Ui.Get(TextId.ShadowSize), Ui.Get(TextId.InfoShadowSize), _labelShadowSize, Row(6));
+            _tip.SetToolTip(ssLabel, Ui.Get(TextId.TipShadowSize));
             _labelShadow.ValueChanged += delegate { _labelShadowValue.Text = _labelShadow.Value * 10 + " %"; if (_raise != null && _labelBold != null) _labelShadowSize.Enabled = _labels.Checked && _labelShadow.Value > 0; };
             _labels.CheckedChanged += delegate { UpdateEnabled(); };
-            return label;
+            return page;
         }
 
         /// <summary>Seite: Ordnermenüs (Tray- und Rechtsklick-Menü bleiben nach den globalen Vorgaben einheitlich)</summary>
-        private Card PageOrdnermenues(ToolTip tip, int contentX, int top, int colW, int pageH)
+        private PageHost PageOrdnermenues(int contentX, int top, int colW, int pageH)
         {
-            Card menus = MakeCard(Ui.Get(TextId.PageFolderMenus), new Rectangle(contentX, top, colW, pageH));
+            PageHost page = NewPage(contentX, top, colW, pageH);
+            Card menus = AddCard(page, Ui.Get(TextId.PageFolderMenus), 9);
             string same = Ui.Get(TextId.MenuSameSize);
             _menuFont = MakeStepper(80, 160, "pt");
             _menuFont.Step = 5;       // in halben Punkten
             _menuFont.Divisor = 10;   // Wert in Zehntel-Punkt, Anzeige „9,5 pt“
-            Label mfLabel = AddRow(menus, Ui.Get(TextId.FontSize), _menuFont, RY(54));
-            tip.SetToolTip(mfLabel, Ui.Get(TextId.TipMenuFont) + same);
+            Label mfLabel = AddRow(menus, Ui.Get(TextId.FontSize), Ui.Get(TextId.InfoMenuFont), _menuFont, Row(0));
+            _tip.SetToolTip(mfLabel, Ui.Get(TextId.TipMenuFont) + same);
             _menuIcon = MakeStepper(16, 48, "px");
             _menuIcon.Step = 2;
-            Label miLabel = AddRow(menus, Ui.Get(TextId.IconSize), _menuIcon, RY(96));
-            tip.SetToolTip(miLabel, Ui.Get(TextId.TipMenuIcon) + same);
+            Label miLabel = AddRow(menus, Ui.Get(TextId.IconSize), Ui.Get(TextId.InfoMenuIcon), _menuIcon, Row(1));
+            _tip.SetToolTip(miLabel, Ui.Get(TextId.TipMenuIcon) + same);
             _menuRows = MakeChoice(S(150));
             _menuRows.Choices = new[] { Ui.Get(TextId.RowsCompact), Ui.Get(TextId.RowsNormal), Ui.Get(TextId.RowsAiry) };
-            Label mrLabel = AddRow(menus, Ui.Get(TextId.RowSpacing), _menuRows, RY(138));
-            tip.SetToolTip(mrLabel, Ui.Get(TextId.TipRowSpacing));
+            Label mrLabel = AddRow(menus, Ui.Get(TextId.RowSpacing), Ui.Get(TextId.InfoRowSpacing), _menuRows, Row(2));
+            _tip.SetToolTip(mrLabel, Ui.Get(TextId.TipRowSpacing));
             _menuWidth = MakeStepper(0, 1200, "px");
             _menuWidth.Step = 50;
             _menuWidth.OffText = Ui.Get(TextId.Unlimited);
             _menuWidth.OffMin = 200;
             _menuWidth.Width = S(150);
-            Label mwLabel = AddRow(menus, Ui.Get(TextId.MaxWidth), _menuWidth, RY(180));
-            tip.SetToolTip(mwLabel, Ui.Get(TextId.TipMaxWidth));
+            Label mwLabel = AddRow(menus, Ui.Get(TextId.MaxWidth), Ui.Get(TextId.InfoMaxWidth), _menuWidth, Row(3));
+            _tip.SetToolTip(mwLabel, Ui.Get(TextId.TipMaxWidth));
             _menuItems = MakeStepper(0, 100, "");
             _menuItems.Step = 5;
             _menuItems.OffText = Ui.Get(TextId.Unlimited);
             _menuItems.OffMin = 5;
             _menuItems.Width = S(150);
-            Label mnLabel = AddRow(menus, Ui.Get(TextId.MaxItems), _menuItems, RY(222));
-            tip.SetToolTip(mnLabel, Ui.Get(TextId.TipMaxItems));
+            Label mnLabel = AddRow(menus, Ui.Get(TextId.MaxItems), Ui.Get(TextId.InfoMaxItems), _menuItems, Row(4));
+            _tip.SetToolTip(mnLabel, Ui.Get(TextId.TipMaxItems));
             _menuExt = MakeToggle();
-            Label meLabel = AddRow(menus, Ui.Get(TextId.ShowExtensions), _menuExt, RY(264));
-            tip.SetToolTip(meLabel, Ui.Get(TextId.TipShowExtensions));
+            Label meLabel = AddRow(menus, Ui.Get(TextId.ShowExtensions), Ui.Get(TextId.InfoShowExtensions), _menuExt, Row(5));
+            _tip.SetToolTip(meLabel, Ui.Get(TextId.TipShowExtensions));
             _menuHidden = MakeToggle();
-            Label mhLabel = AddRow(menus, Ui.Get(TextId.ShowHidden), _menuHidden, RY(306));
-            tip.SetToolTip(mhLabel, Ui.Get(TextId.TipShowHidden));
+            Label mhLabel = AddRow(menus, Ui.Get(TextId.ShowHidden), Ui.Get(TextId.InfoShowHidden), _menuHidden, Row(6));
+            _tip.SetToolTip(mhLabel, Ui.Get(TextId.TipShowHidden));
             _menuOpenTop = MakeToggle();
-            Label moLabel = AddRow(menus, Ui.Get(TextId.OpenFolderTop), _menuOpenTop, RY(348));
-            tip.SetToolTip(moLabel, Ui.Get(TextId.TipOpenFolderTop));
+            Label moLabel = AddRow(menus, Ui.Get(TextId.OpenFolderTop), Ui.Get(TextId.InfoOpenFolderTop), _menuOpenTop, Row(7));
+            _tip.SetToolTip(moLabel, Ui.Get(TextId.TipOpenFolderTop));
             _menuDelay = MakeStepper(0, 2000, "ms");
             _menuDelay.Step = 50;
-            Label mdLabel = AddRow(menus, Ui.Get(TextId.SubmenuDelay), _menuDelay, RY(390));
-            tip.SetToolTip(mdLabel, Ui.Get(TextId.TipSubmenuDelay));
-            return menus;
+            Label mdLabel = AddRow(menus, Ui.Get(TextId.SubmenuDelay), Ui.Get(TextId.InfoSubmenuDelay), _menuDelay, Row(8));
+            _tip.SetToolTip(mdLabel, Ui.Get(TextId.TipSubmenuDelay));
+            return page;
         }
 
         /// <summary>Seite: Verhalten</summary>
-        private Card PageVerhalten(ToolTip tip, int contentX, int top, int colW, int pageH)
+        private PageHost PageVerhalten(int contentX, int top, int colW, int pageH)
         {
-            Card behave = MakeCard(Ui.Get(TextId.PageBehavior), new Rectangle(contentX, top, colW, pageH));
+            PageHost page = NewPage(contentX, top, colW, pageH);
+            Card behave = AddCard(page, Ui.Get(TextId.PageBehavior), 8);
             _autoHide = MakeToggle();
-            AddRow(behave, Ui.Get(TextId.AutoHide), _autoHide, RY(54));
+            AddRow(behave, Ui.Get(TextId.AutoHide), Ui.Get(TextId.InfoAutoHide), _autoHide, Row(0));
             _showDelay = MakeSlider();
             _showValue = MakeValueLabel();
-            AddRow(behave, Ui.Get(TextId.ShowAfter), _showDelay, RY(98), S(64));
-            PlaceValue(behave, _showValue, RY(98));
+            AddRow(behave, Ui.Get(TextId.ShowAfter), Ui.Get(TextId.InfoShowAfter), _showDelay, Row(1), S(64));
+            PlaceValue(behave, _showValue, Row(1));
             _hideDelay = MakeSlider();
             _hideValue = MakeValueLabel();
-            AddRow(behave, Ui.Get(TextId.HideAfter), _hideDelay, RY(140), S(64));
-            PlaceValue(behave, _hideValue, RY(140));
+            AddRow(behave, Ui.Get(TextId.HideAfter), Ui.Get(TextId.InfoHideAfter), _hideDelay, Row(2), S(64));
+            PlaceValue(behave, _hideValue, Row(2));
             _fullscreen = MakeToggle();
-            Label fsLabel = AddRow(behave, Ui.Get(TextId.HideFullscreen), _fullscreen, RY(184));
-            tip.SetToolTip(fsLabel, Ui.Get(TextId.TipHideFullscreen));
+            Label fsLabel = AddRow(behave, Ui.Get(TextId.HideFullscreen), Ui.Get(TextId.InfoHideFullscreen), _fullscreen, Row(3));
+            _tip.SetToolTip(fsLabel, Ui.Get(TextId.TipHideFullscreen));
             _activate = MakeToggle();
-            Label actLabel = AddRow(behave, Ui.Get(TextId.ActivateRunning), _activate, RY(226));
-            tip.SetToolTip(actLabel, Ui.Get(TextId.TipActivateRunning));
+            Label actLabel = AddRow(behave, Ui.Get(TextId.ActivateRunning), Ui.Get(TextId.InfoActivateRunning), _activate, Row(4));
+            _tip.SetToolTip(actLabel, Ui.Get(TextId.TipActivateRunning));
             _locked = MakeToggle();
-            AddRow(behave, Ui.Get(TextId.LockItems), _locked, RY(268));
+            AddRow(behave, Ui.Get(TextId.LockItems), Ui.Get(TextId.InfoLockItems), _locked, Row(5));
             _anim = MakeChoice(S(132));
             _anim.Choices = new[] { Ui.Get(TextId.Off), Ui.Get(TextId.AnimFast), Ui.Get(TextId.RowsNormal), Ui.Get(TextId.AnimSlow) };
-            Label animLabel = AddRow(behave, Ui.Get(TextId.Animations), _anim, RY(312));
-            tip.SetToolTip(animLabel, Ui.Get(TextId.TipAnimations));
+            Label animLabel = AddRow(behave, Ui.Get(TextId.Animations), Ui.Get(TextId.InfoAnimations), _anim, Row(6));
+            _tip.SetToolTip(animLabel, Ui.Get(TextId.TipAnimations));
             _hotkey = new ComboHotkeyBox();
             _hotkey.Size = new Size(S(176), S(32));
-            Label hkLabel = AddRow(behave, Ui.Get(TextId.Hotkey), _hotkey, RY(362));
-            tip.SetToolTip(hkLabel, Ui.Get(TextId.TipHotkey));
-            return behave;
+            Label hkLabel = AddRow(behave, Ui.Get(TextId.Hotkey), Ui.Get(TextId.InfoHotkey), _hotkey, Row(7));
+            _tip.SetToolTip(hkLabel, Ui.Get(TextId.TipHotkey));
+            return page;
         }
 
-        /// <summary>Seite: Allgemein</summary>
-        private Card PageAllgemein(ToolTip tip, int contentX, int top, int colW, int pageH)
+        /// <summary>
+        /// Seite: Allgemein – Karten in der festen Reihenfolge der globalen Vorgabe: Allgemein, Start und Hintergrund,
+        /// Updates, Sichern und Wiederherstellen.
+        /// </summary>
+        private PageHost PageAllgemein(int contentX, int top, int colW, int pageH)
         {
-            Card general = MakeCard(Ui.Get(TextId.PageGeneral), new Rectangle(contentX, top, colW, RY(298)));
-            _autostart = MakeToggle();
-            AddRow(general, Ui.Get(TextId.StartWithWindows), _autostart, RY(54));
-            ModernButton import = new ModernButton();
-            import.Text = Ui.Get(TextId.ImportDots);
-            import.Size = new Size(S(130), S(30));
-            Label impLabel = AddRow(general, Ui.Get(TextId.ImportRocketDock), import, RY(96));
-            ModernButton data = new ModernButton();
-            data.Text = Ui.Get(TextId.Open);
-            data.Size = new Size(S(130), S(30));
-            Label dataLabel = AddRow(general, Ui.Get(TextId.DataFolder), data, RY(146));
-            tip.SetToolTip(dataLabel, Ui.Get(TextId.TipDataFolder));
-            data.Click += delegate { Shell.Open(Settings.DataDirectory, "", ""); };
-            ModernButton pack = new ModernButton();
-            pack.Text = Ui.Get(TextId.Open);
-            pack.Size = new Size(S(130), S(30));
-            Label packLabel = AddRow(general, Ui.Get(TextId.CustomIcons), pack, RY(196));
-            tip.SetToolTip(packLabel, Ui.Get(TextId.TipCustomIcons));
-            pack.Click += delegate
-            {
-                try { Directory.CreateDirectory(Settings.IconDirectory); } catch { }
-                Shell.Open(Settings.IconDirectory, "", "");
-            };
+            PageHost page = NewPage(contentX, top, colW, pageH);
+
+            Card general = AddCard(page, Ui.Get(TextId.PageGeneral), 1);
             _language = MakeChoice(S(200));
             _language.Choices = new[] { Ui.Get(TextId.LanguageAuto, Ui.LanguageName(Ui.ResolveLanguage(UiLanguage.Auto))), "Deutsch", "English" };
-            Label langLabel = AddRow(general, Ui.Get(TextId.Language), _language, RY(246));
-            tip.SetToolTip(langLabel, Ui.Get(TextId.TipLanguage));
-            tip.SetToolTip(impLabel, Ui.Get(TextId.TipImportRocketDock));
+            Label langLabel = AddRow(general, Ui.Get(TextId.Language), Ui.Get(TextId.InfoLanguage), _language, Row(0));
+            _tip.SetToolTip(langLabel, Ui.Get(TextId.TipLanguage));
+
+            Card start = AddCard(page, Ui.Get(TextId.CardStartup), 1);
+            _autostart = MakeToggle();
+            AddRow(start, Ui.Get(TextId.StartWithWindows), Ui.Get(TextId.InfoStartWithWindows), _autostart, Row(0));
+
+            Card updates = AddCard(page, Ui.Get(TextId.Updates), 2);
+            _updateCheck = MakeToggle();
+            AddRow(updates, Ui.Get(TextId.CheckAutomatically), Ui.Get(TextId.InfoCheckAutomatically), _updateCheck, Row(0));
+            _autoInstall = MakeToggle();
+            _autoInstallLabel = AddRow(updates, Ui.Get(TextId.UpdateAutomatically), Ui.Get(TextId.InfoUpdateAutomatically), _autoInstall, Row(1));
+            _tip.SetToolTip(_autoInstallLabel, Ui.Get(TextId.AutoUpdateTip));
+            _tip.SetToolTip(_autoInstall, Ui.Get(TextId.AutoUpdateTip));
+            _updateCheck.CheckedChanged += delegate { SyncAutoInstall(); };
+            if (Demo.Active) _autoInstall.Enabled = false;
+
+            Card backup = AddCard(page, Ui.Get(TextId.CardBackup), 4);
+            ModernButton save = new ModernButton();
+            save.Text = Ui.Get(TextId.BackupDots);
+            save.Size = new Size(S(150), S(30));
+            AddRow(backup, Ui.Get(TextId.BackupTitle), Ui.Get(TextId.InfoBackup), save, Row(0));
+            save.Click += delegate { ExportBackup(); };
+            ModernButton restore = new ModernButton();
+            restore.Text = Ui.Get(TextId.RestoreDots);
+            restore.Size = new Size(S(150), S(30));
+            AddRow(backup, Ui.Get(TextId.RestoreBackup), Ui.Get(TextId.InfoRestore), restore, Row(1));
+            restore.Click += delegate { RestoreBackup(); };
+            ModernButton import = new ModernButton();
+            import.Text = Ui.Get(TextId.ImportDots);
+            import.Size = new Size(S(150), S(30));
+            Label impLabel = AddRow(backup, Ui.Get(TextId.ImportRocketDock), Ui.Get(TextId.InfoImportRocketDock), import, Row(2));
+            _tip.SetToolTip(impLabel, Ui.Get(TextId.TipImportRocketDock));
             import.Click += delegate
             {
                 if (ImportRocketDock != null && ImportRocketDock(this))
@@ -505,7 +539,13 @@ namespace DockPilot
                     _baseline = Snapshot();
                 }
             };
-            return general;
+            ModernButton data = new ModernButton();
+            data.Text = Ui.Get(TextId.Open);
+            data.Size = new Size(S(150), S(30));
+            Label dataLabel = AddRow(backup, Ui.Get(TextId.DataFolder), Ui.Get(TextId.InfoDataFolder), data, Row(3));
+            _tip.SetToolTip(dataLabel, Ui.Get(TextId.TipDataFolder));
+            data.Click += delegate { Shell.Open(Settings.DataDirectory, "", ""); };
+            return page;
         }
 
         private static string[] MonitorNames()
@@ -527,14 +567,33 @@ namespace DockPilot
             return S((int)Math.Round(54 + (y - 54) * _rowF));
         }
 
-        private Card MakeCard(string title, Rectangle bounds)
+        /// <summary>Neue Seite: Bildlauf-Fläche rechts neben der Navigation, die Bildlaufleiste liegt im rechten Rand.</summary>
+        private PageHost NewPage(int contentX, int top, int colW, int pageH)
+        {
+            PageHost page = new PageHost();
+            page.Bounds = new Rectangle(contentX, top, colW + Math.Max(S(24), SystemInformation.VerticalScrollBarWidth + S(4)), pageH);
+            Controls.Add(page);
+            _pageY = 0;
+            _pageW = colW;
+            return page;
+        }
+
+        /// <summary>Karte unter die vorige der Seite setzen, Höhe für die angegebene Zahl von Zeilen.</summary>
+        private Card AddCard(PageHost page, string title, int rows)
         {
             Card c = new Card();
             c.Title = title;
             c.UiScale = _sc;
-            c.Bounds = bounds;
-            Controls.Add(c);
+            c.Bounds = new Rectangle(0, _pageY, _pageW, Row(rows) + S(10));
+            page.Controls.Add(c);
+            _pageY = c.Bottom + S(16);
             return c;
+        }
+
+        /// <summary>Oberkante der Zeile i einer Karte (die erste beginnt unter dem Kartentitel).</summary>
+        private int Row(int i)
+        {
+            return S(48) + i * S(RowH);
         }
 
         private Label MakeLabel(string text, float size, bool sub)
@@ -559,7 +618,7 @@ namespace DockPilot
 
         private void PlaceValue(Card card, Label value, int y)
         {
-            value.Location = new Point(card.Width - S(18) - value.Width, y);
+            value.Location = new Point(card.Width - S(18) - value.Width, y + (S(RowH) - value.Height) / 2);
             card.Controls.Add(value);
         }
 
@@ -606,25 +665,37 @@ namespace DockPilot
             return b;
         }
 
-        private Label AddRow(Card card, string text, Control control, int y)
+        private Label AddRow(Card card, string text, string info, Control control, int y)
         {
-            return AddRow(card, text, control, y, 0);
+            return AddRow(card, text, info, control, y, 0);
         }
 
-        private Label AddRow(Card card, string text, Control control, int y, int rightReserve)
+        /// <summary>
+        /// Zeile nach der einheitlichen Anordnung (globale Vorgabe): Titel, darunter grau die Erklärung, rechts das
+        /// Bedienelement, senkrecht mittig in der Zeile (RowH hoch). Zu lange Erklärungen enden mit „…“, ganzer Text im Tooltip.
+        /// </summary>
+        private Label AddRow(Card card, string text, string info, Control control, int y, int rightReserve)
         {
-            int rowH = Math.Max(control.Height, S(24));
+            int rowH = S(RowH);
             Label l = MakeLabel(text, 13.5f, false);
             card.Controls.Add(l);
-            l.Location = new Point(S(18), y + (rowH - l.PreferredHeight) / 2);
+            l.Location = new Point(S(18), y + S(8));
             control.Location = new Point(card.Width - S(18) - rightReserve - control.Width, y + (rowH - control.Height) / 2);
             card.Controls.Add(control);
-            l.Click += delegate
+            Label e = MakeLabel(info, 12.5f, true);
+            e.AutoSize = false;
+            e.AutoEllipsis = true;
+            e.Bounds = new Rectangle(S(18), y + S(30), Math.Max(S(40), control.Left - S(16) - S(18)), S(20));
+            _tip.SetToolTip(e, info);
+            card.Controls.Add(e);
+            EventHandler toggle = delegate
             {
                 ToggleSwitch t = control as ToggleSwitch;
                 if (t != null && t.Enabled) t.Checked = !t.Checked;
                 else control.Focus();
             };
+            l.Click += toggle;
+            e.Click += toggle;
             return l;
         }
     }

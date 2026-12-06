@@ -13,6 +13,38 @@ using Microsoft.Win32;
 
 namespace DockPilot
 {
+    /// <summary>
+    /// Seite des Einstellungsfensters: Karten untereinander, bei Bedarf mit Bildlaufleiste (im dunklen Modus dunkel).
+    /// Das Mausrad blättert auch über Beschriftungen und nicht ausgewählten Reglern.
+    /// </summary>
+    internal sealed class PageHost : Panel
+    {
+        private bool _dark;
+
+        public PageHost()
+        {
+            AutoScroll = true;
+            SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true);
+        }
+
+        /// <summary>Bildlaufleiste hell bzw. dunkel (Windows-Design „DarkMode_Explorer“).</summary>
+        public void ApplyScrollTheme(bool dark)
+        {
+            _dark = dark;
+            if (!IsHandleCreated) return;
+            try { SetWindowTheme(Handle, dark ? "DarkMode_Explorer" : "Explorer", null); } catch { }
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            ApplyScrollTheme(_dark);
+        }
+
+        [System.Runtime.InteropServices.DllImport("uxtheme.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        private static extern int SetWindowTheme(IntPtr hwnd, string appName, string idList);
+    }
+
 
     /// <summary>Label, das seinen Text ohne Innenabstand zeichnet und misst (TextRenderer mit NoPadding).</summary>
     internal sealed class NoPaddingLabel : Label

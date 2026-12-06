@@ -25,6 +25,7 @@ namespace DockPilot
             BackColor = p.Back;
             ForeColor = p.Text;
             ApplyTheme(this, p);
+            SyncAutoInstall(); // Titel von „Automatisch aktualisieren“ grau, solange es gesperrt ist
             if (IsHandleCreated) NativeMethods.UseDarkTitleBar(Handle, p.Dark);
             InvalidateAll(this);
         }
@@ -35,6 +36,8 @@ namespace DockPilot
             {
                 bool onCard = parent is Card;
                 if (!(c is Card)) c.BackColor = onCard ? p.Card : p.Back;
+                PageHost page = c as PageHost;
+                if (page != null) page.ApplyScrollTheme(p.Dark);
                 if (c is Label)
                 {
                     string tag = c.Tag as string;
@@ -54,6 +57,25 @@ namespace DockPilot
         {
             if (IsDisposed || !IsHandleCreated) return;
             BeginInvoke((MethodInvoker)ApplyTheme);
+        }
+
+        // ------------------------------------------------------------------ Beenden (unten in der Navigation)
+
+        /// <summary>Dock Pilot ganz beenden (nicht nur das Fenster schließen).</summary>
+        public event EventHandler ExitRequested;
+
+        /// <summary>„Beenden“: Dock Pilot ganz beenden, bei ungespeicherten Änderungen vorher nachfragen.</summary>
+        private void QuitProgram()
+        {
+            if (Demo.Active) return;
+            if (HasChanges())
+            {
+                DialogResult r = MessageBox.Show(this, Ui.Get(TextId.ConfirmExit),
+                    AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+                if (r != DialogResult.Yes) return;
+            }
+            _discard = true;
+            if (ExitRequested != null) ExitRequested(this, EventArgs.Empty);
         }
 
         // ------------------------------------------------------------------ Extras (unten in der Navigation)
@@ -163,18 +185,16 @@ namespace DockPilot
             ReadValues();
             _edit.FirstRun = _original.FirstRun;
             _edit.LastUpdateCheck = _original.LastUpdateCheck;
-            _edit.UpdateCheck = _original.UpdateCheck;
-            _edit.AutoInstall = _original.AutoInstall;
             _edit.KeepOldTask = _original.KeepOldTask;
             _edit.NavPinned = _original.NavPinned;
             _edit.Profile = _original.Profile; // wird im Tray-Menü umgeschaltet
-            // Werte, die außerhalb dieses Fensters geändert werden (Update-Prüfung, Info-Fenster, Tray-Menü, Stecknadel),
+            // Werte, die außerhalb dieses Fensters geändert werden (Zeitpunkt der Update-Prüfung, Tray-Menü, Stecknadel),
             // zählen nicht als ungespeicherte Änderung: ihre Zeilen aus dem Vergleich nehmen
             System.Text.StringBuilder sb = new System.Text.StringBuilder();
             foreach (string line in _edit.ToIniText().Split('\n'))
             {
-                if (line.StartsWith("ErsterStart=") || line.StartsWith("LetzteUpdatePruefung=") || line.StartsWith("UpdatesPruefen=") ||
-                    line.StartsWith("AutomatischAktualisieren=") || line.StartsWith("AlteAufgabeBehalten=") || line.StartsWith("NavigationAngepinnt=") || line.StartsWith("Profil=")) continue;
+                if (line.StartsWith("ErsterStart=") || line.StartsWith("LetzteUpdatePruefung=") ||
+                    line.StartsWith("AlteAufgabeBehalten=") || line.StartsWith("NavigationAngepinnt=") || line.StartsWith("Profil=")) continue;
                 sb.Append(line).Append('\n');
             }
             return sb.ToString();

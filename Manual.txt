@@ -136,7 +136,11 @@ Choose the pages in the navigation on the left. ☰ collapses and expands it,
 the pin pins it (pinned it stays open, otherwise it collapses again after a
 choice). When not pinned, it also expands when the mouse rests on it briefly
 and collapses again when the mouse leaves. At the bottom, "Tools" opens a menu
-with About, Manual, Error log, Back up and Restore as well as Defaults.
+with About, Manual, Error log, Back up and Restore as well as Defaults; below
+it, "Exit" closes Dock Pilot (asking first if there are unsaved changes).
+Every setting is a row: the name on the left, a short gray explanation below
+it, the switch or choice on the right; clicking the name toggles a switch.
+Scroll longer pages with the mouse wheel.
 - Position: screen, edge (top, bottom, left, right), distance, centering
   (-100 % to 100 %), always on top or windows may cover the dock (then the
   mouse brings it to the front if desired)
@@ -173,24 +177,21 @@ with About, Manual, Error log, Back up and Restore as well as Defaults.
 - Behavior: hide automatically (with delay), hide during full screen (games,
   videos), bring running programs to front, lock items, animations (off,
   fast, normal, slow), shortcut to show and hide
-- General: start with Windows, import from RocketDock, open the data folder,
-  open the folder with the custom icons. Dock Pilot always starts with Windows
-  with normal rights. If it still finds the task "Dock Pilot" of an earlier
-  version (start with administrator rights), it offers to remove it.
-  Language: Automatic (from the Windows display language: German on a German
-  Windows, otherwise English), Deutsch or English. Takes effect right after
-  "Save". The manual opens in German (Anleitung.txt) or in English
+- General, with four cards:
+  General: language Automatic (from the Windows display language: German on
+  a German Windows, otherwise English), Deutsch or English. Takes effect right
+  after "Save". The manual opens in German (Anleitung.txt) or in English
   (Manual.txt). The error log stays in German.
-
-Custom icons
-------------
-Custom icons without changing every item individually: put pictures (PNG or
-ICO) into the folder "Symbole" (Settings > General > Custom icons). If a
-picture is named like the item in the dock or like its program – e.g.
-"Editor.png" or "notepad.ico" –, it replaces the program icon. An icon chosen
-in the properties takes precedence. New pictures apply after restarting
-Dock Pilot. The icons imported from RocketDock are in the same folder.
-- Tools: back up the docks (active profile) and settings to a file
+  Startup and background: start with Windows. Dock Pilot always starts with
+  Windows with normal rights. If it still finds the task "Dock Pilot" of an
+  earlier version (start with administrator rights), it offers to remove it.
+  The switch is also in the tray menu, where it applies immediately; "Save"
+  only takes it over if it was switched on the page (likewise "Hide
+  automatically" and "Lock items").
+  Updates: "Check automatically" and "Update automatically" (see "Updates").
+  Backup and restore: back up dock and settings, restore a backup (both also
+  under "Tools"), import from RocketDock, open the data folder.
+  Back up: back up the docks (active profile) and settings to a file
   (*.dockpilot) and restore them, e.g. for a second PC. Before restoring,
   Dock Pilot shows all items of the backup with target and parameters. Items
   with "As administrator", a shortcut or a network path (\\Server\..., a
@@ -200,7 +201,26 @@ Dock Pilot. The icons imported from RocketDock are in the same folder.
   switches stay as on this PC. The previous files remain as ".vor-import" in
   the data folder; if something goes wrong while restoring, the previous state
   comes back.
-  "Defaults" resets all pages, but only applies after "Save".
+- Tools > "Defaults" resets all pages, but only applies after "Save".
+
+Tray menu
+---------
+Clicking or double-clicking the tray icon opens the settings, right-clicking
+opens the menu. At the top are name, version and state (e.g. "Hides
+automatically · 12 items"); with a new version the header shows "v1.93 →
+1.94". Below: "Settings …", the switches "Hide automatically" and "Lock
+items" (the menu stays open), profiles, "Import from RocketDock …", "Open
+data folder", the switch "Start with Windows", with a new version "Install
+update to <version> …", "About Dock Pilot" and "Exit".
+
+Custom icons
+------------
+Custom icons without changing every item individually: put pictures (PNG or
+ICO) into the folder "Symbole" (Settings > Icons > Custom icons). If a
+picture is named like the item in the dock or like its program – e.g.
+"Editor.png" or "notepad.ico" –, it replaces the program icon. An icon chosen
+in the properties takes precedence. New pictures apply after restarting
+Dock Pilot. The icons imported from RocketDock are in the same folder.
 
 If not all icons fit on the screen, Dock Pilot shrinks them automatically.
 
@@ -222,13 +242,15 @@ GitHub for a new version; if Dock Pilot runs longer, it looks every 6 hours
 (then at most once a day):
 https://github.com/WestMc002/Dock-Pilot/releases
 If there is one, a notification appears in the notification area (clicking it
-starts the update), the tray menu shows "Install update to <version> …" at the
-top and the settings window shows a notice bar at the top. Items and settings
+starts the update), the tray menu shows "Install update to <version> …" in bold
+above "About" and the settings window shows a notice bar at the top. Items and settings
 are kept when updating. In the window "About Dock Pilot", "Updates" shows the
 status and the date of the last check; "Check now" checks immediately. The
-switch "Check automatically" turns the check off.
+switch "Check automatically" (Settings > General > Updates) turns the check
+off; the About window then shows "Automatic check off" and the date of the
+last check in the tooltip.
 
-Update automatically (switch in the window "About Dock Pilot", off by default,
+Update automatically (switch in Settings > General > Updates, off by default,
 only together with "Check automatically"): if the check finds a new version,
 it is installed without asking – but only when Dock Pilot is not busy (no
 menu open, no icon being dragged, no unsaved settings, no dialog open);

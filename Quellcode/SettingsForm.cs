@@ -35,6 +35,11 @@ namespace DockPilot
         private Stepper _edgeDist, _offset, _iconSize, _zoomSize, _zoomWidth, _spacing;
         private ChoiceBox _language;
         private ToggleSwitch _labels, _running, _autoHide, _fullscreen, _activate, _locked, _onTop, _raise, _autostart;
+        private ToggleSwitch _updateCheck, _autoInstall;
+        private Label _autoInstallLabel;
+        private ToolTip _tip;
+        private const int RowH = 56;              // Höhe einer Zeile mit Titel und Erklärung (einheitliche Anordnung)
+        private int _pageY, _pageW;               // beim Aufbau: nächste freie Höhe und Breite der Karten der aktuellen Seite
         private ChoiceBox _anim, _zoomMode, _labelColor;
         private ToggleSwitch _reflection, _keepWidth, _edgeGrow, _shelfVisible, _preview, _unpinned;
         private Stepper _minShrink, _reserve, _shelfOpacity, _shelfRadius;
@@ -90,7 +95,7 @@ namespace DockPilot
         private readonly Timer _navTimer = new Timer { Interval = 400 };
         private readonly Timer _navHover = new Timer { Interval = 400 }; // nicht angepinnt: Maus kurz auf der Navigation → ausklappen
         private Control[] _content;               // rechts der Navigation, wird beim Anpinnen verschoben
-        private Card[] _pages;
+        private PageHost[] _pages;
         private Stepper _labelSize;
         private ToggleSwitch _labelBold;
         private Slider _labelShadow;
@@ -99,6 +104,7 @@ namespace DockPilot
         private LabelSwatch _labelSwatch;
         private Color _labelCustom = Color.Empty;
         private bool _autostartLoaded;            // Stand des Autostart-Schalters beim Laden bzw. Speichern
+        private bool _autoHideLoaded, _lockedLoaded; // ebenso für die beiden Schalter, die auch das Tray-Menü sofort umstellt
         private string _baseline;                 // Stand der Felder nach dem Laden bzw. Speichern
         private bool _discard;                    // „Abbrechen“: ohne Rückfrage schließen
         private Slider _showDelay, _hideDelay;
@@ -239,6 +245,7 @@ namespace DockPilot
             // das Tastenkürzel wird erst mit dem Speichern umgestellt (und dabei geprüft)
             p.HotkeyModifiers = _original.HotkeyModifiers;
             p.HotkeyKey = _original.HotkeyKey;
+            KeepTrayValues(p);
             Live(p);
         }
 
@@ -257,8 +264,8 @@ namespace DockPilot
             show = show && r != null;
             if (show)
             {
-                _bar.Text = Ui.Get(TextId.NewVersionShort, r.Version);
-                _bar.Detail = Ui.Get(TextId.InstalledIs, AppInfo.Version);
+                _bar.Text = Ui.Get(TextId.NewVersionShort, AppInfo.ShortVersion(r.Version));
+                _bar.Detail = Ui.Get(TextId.InstalledIs, AppInfo.DisplayVersion);
                 _bar.Invalidate();
             }
             if (show == _barShown) return;
@@ -332,6 +339,11 @@ namespace DockPilot
             _fullscreen.Checked = _edit.HideOnFullscreen;
             _activate.Checked = _edit.ActivateRunning;
             _locked.Checked = _edit.Locked;
+            _autoHideLoaded = _autoHide.Checked;
+            _lockedLoaded = _locked.Checked;
+            _updateCheck.Checked = _edit.UpdateCheck;
+            _autoInstall.Checked = !Demo.Active && _edit.AutoInstall;
+            SyncAutoInstall();
             _anim.SelectedIndex = _edit.Animate ? 1 + Math.Max(0, Math.Min(2, _edit.AnimSpeed)) : 0;
             _language.SelectedIndex = _edit.Language == UiLanguage.DE ? 1 : _edit.Language == UiLanguage.EN ? 2 : 0;
             _menuFont.Value = _edit.MenuFontSize;
@@ -510,6 +522,8 @@ namespace DockPilot
             _edit.ActivateRunning = _activate.Checked;
             _edit.Locked = _locked.Checked;
             _edit.Animate = _anim.SelectedIndex > 0;
+            _edit.UpdateCheck = _updateCheck.Checked;
+            _edit.AutoInstall = _autoInstall.Checked;
             _edit.Language = _language.SelectedIndex == 1 ? UiLanguage.DE : _language.SelectedIndex == 2 ? UiLanguage.EN : UiLanguage.Auto;
             if (_anim.SelectedIndex > 0) _edit.AnimSpeed = _anim.SelectedIndex - 1;
             _edit.MenuFontSize = _menuFont.Value;
@@ -523,6 +537,24 @@ namespace DockPilot
             _edit.MenuSubDelay = _menuDelay.Value;
             _edit.HotkeyModifiers = _hotkey.Modifiers;
             _edit.HotkeyKey = _hotkey.Key;
+        }
+
+        /// <summary>
+        /// „Automatisch ausblenden“ und „Einträge sperren“ stellt auch das Tray-Menü sofort um. Ein späteres „Speichern“
+        /// übernimmt sie deshalb nur, wenn sie auf der Seite selbst umgeschaltet wurden (globale Vorgabe).
+        /// </summary>
+        private void KeepTrayValues(Settings s)
+        {
+            if (_autoHide.Checked == _autoHideLoaded) s.AutoHide = _original.AutoHide;
+            if (_locked.Checked == _lockedLoaded) s.Locked = _original.Locked;
+        }
+
+        /// <summary>„Automatisch aktualisieren“ nur bedienbar, wenn „Automatisch prüfen“ an ist.</summary>
+        private void SyncAutoInstall()
+        {
+            if (_autoInstall == null) return;
+            _autoInstall.Enabled = _updateCheck.Checked && !Demo.Active;
+            if (_autoInstallLabel != null) _autoInstallLabel.ForeColor = _autoInstall.Enabled ? Theme.Current.Text : Theme.Current.SubText;
         }
 
         /// <summary>Meldung links neben den Knöpfen: rot bei Fehlern, grün nach dem Speichern.</summary>
@@ -551,23 +583,33 @@ namespace DockPilot
             ReadValues();
             _edit.FirstRun = _original.FirstRun;
             _edit.LastUpdateCheck = _original.LastUpdateCheck;
-            _edit.UpdateCheck = _original.UpdateCheck; // wird im Info-Fenster eingestellt
-            _edit.AutoInstall = _original.AutoInstall;
             _edit.KeepOldTask = _original.KeepOldTask;
             _edit.Profile = _original.Profile;         // wird im Tray-Menü umgeschaltet
+            KeepTrayValues(_edit);
+            if (Demo.Active) _edit.AutoInstall = _original.AutoInstall;
+            bool autoInstallOn = _edit.UpdateCheck && _edit.AutoInstall && !(_original.UpdateCheck && _original.AutoInstall);
+            // „Mit Windows starten“ nur übernehmen, wenn es auf der Seite umgeschaltet wurde (das Tray-Menü stellt es sofort um)
+            bool autoChanged = _autostart.Checked != _autostartLoaded;
             bool autoWanted = _autostart.Checked;
             _original.CopyFrom(_edit);
             _original.Save();
             // gespeichert: Das Dock nimmt wieder die gespeicherten Einstellungen (gleicher Stand wie die Vorschau)
             _liveSnap = null;
             if (Live != null) Live(null);
-            if (autoWanted != Autostart.IsEnabled && !Autostart.Set(autoWanted))
+            if (autoInstallOn && AboutDialog.AutoInstallChanged != null) AboutDialog.AutoInstallChanged(); // gleich versuchen, wenn eine neue Version bekannt ist
+            if (autoChanged && autoWanted != Autostart.IsEnabled && !Autostart.Set(autoWanted))
             {
                 if (Saved != null) Saved(this, EventArgs.Empty);
                 ShowStatus(Ui.Get(TextId.AutostartFailed), false);
                 return;
             }
-            _autostartLoaded = autoWanted;
+            // Seite auf den gespeicherten Stand bringen (auch Schalter, die inzwischen im Tray-Menü umgestellt wurden)
+            if (!Demo.Active) _autostart.Checked = Autostart.IsEnabled;
+            _autostartLoaded = _autostart.Checked;
+            _autoHide.Checked = _original.AutoHide;
+            _locked.Checked = _original.Locked;
+            _autoHideLoaded = _autoHide.Checked;
+            _lockedLoaded = _locked.Checked;
             _baseline = Snapshot();
             if (Saved != null) Saved(this, EventArgs.Empty);
             // Fenster bleibt offen (wie Monitor Dimmer), kurze Bestätigung in Grün

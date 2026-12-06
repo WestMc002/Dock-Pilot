@@ -255,8 +255,8 @@ namespace DockPilot
     internal sealed class NavList : Control
     {
         private const char GlyphMenu = '\uE700', GlyphPin = '\uE718', GlyphUnpin = '\uE77A';
-        private const int HitMenu = -2, HitPin = -3, HitExtras = -4;
-        private const char GlyphExtras = '\uE713';
+        private const int HitMenu = -2, HitPin = -3, HitExtras = -4, HitExit = -5;
+        private const char GlyphExtras = '\uE713', GlyphExit = '\uE7E8';
         private bool _extrasActive;
 
         private readonly float _sc;
@@ -265,7 +265,7 @@ namespace DockPilot
         private bool _pinned = true, _overlay;
         private readonly ToolTip _tip = new ModernToolTip();
 
-        public event EventHandler SelectedChanged, MenuClicked, PinClicked, ExtrasClicked;
+        public event EventHandler SelectedChanged, MenuClicked, PinClicked, ExtrasClicked, ExitClicked;
 
         /// <summary>Knopf „Extras“ unten hervorheben, solange sein Menü offen ist.</summary>
         public bool ExtrasActive
@@ -325,8 +325,10 @@ namespace DockPilot
 
         private Rectangle PinRect { get { return new Rectangle(Width - S(10) - S(36), S(4) + S(2), S(36), S(36)); } }
 
-        /// <summary>Unten: „Extras“ (Zahnrad), wie die Einträge 40 hoch mit 10 Rand.</summary>
-        private Rectangle ExtrasRect { get { return new Rectangle(S(10), Height - S(10) - S(40), Width - S(20), S(40)); } }
+        /// <summary>Unten: „Extras“ (Zahnrad), direkt darunter „Beenden“ (Ein/Aus), wie die Einträge 40 hoch mit 4 Abstand und 10 Rand.</summary>
+        private Rectangle ExtrasRect { get { return new Rectangle(S(10), ExitRect.Y - S(4) - S(40), Width - S(20), S(40)); } }
+
+        private Rectangle ExitRect { get { return new Rectangle(S(10), Height - S(10) - S(40), Width - S(20), S(40)); } }
 
         private Rectangle ItemRect(int i)
         {
@@ -339,6 +341,7 @@ namespace DockPilot
             if (MenuRect.Contains(p)) return HitMenu;
             if (Wide && PinRect.Contains(p)) return HitPin;
             if (ExtrasRect.Contains(p)) return HitExtras;
+            if (ExitRect.Contains(p)) return HitExit;
             for (int i = 0; i < _items.Count; i++) if (ItemRect(i).Contains(p)) return i;
             return -1;
         }
@@ -353,6 +356,7 @@ namespace DockPilot
             string tip = h == HitMenu ? Ui.Get(TextId.ToggleNavigation)
                 : h == HitPin ? (_pinned ? Ui.Get(TextId.UnpinNavigation) : Ui.Get(TextId.PinNavigation))
                 : h == HitExtras && !Wide ? Ui.Get(TextId.Extras)
+                : h == HitExit ? (Wide ? Ui.Get(TextId.ExitHint) : Ui.Get(TextId.Exit))
                 : h >= 0 && !Wide ? _items[h].Value : null;
             _tip.SetToolTip(this, tip);
         }
@@ -383,6 +387,7 @@ namespace DockPilot
             if (h == HitMenu) { if (MenuClicked != null) MenuClicked(this, EventArgs.Empty); }
             else if (h == HitPin) { if (PinClicked != null) PinClicked(this, EventArgs.Empty); }
             else if (h == HitExtras) { if (ExtrasClicked != null) ExtrasClicked(this, EventArgs.Empty); }
+            else if (h == HitExit) { if (ExitClicked != null) ExitClicked(this, EventArgs.Empty); }
             else if (h >= 0)
             {
                 if (h == _sel) { if (SelectedChanged != null) SelectedChanged(this, EventArgs.Empty); } // auch nochmal: klappt die Navigation ein
@@ -434,21 +439,26 @@ namespace DockPilot
                             TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
             }
 
-            // unten: Extras
-            {
-                Rectangle r = ExtrasRect;
-                Fill(g, r, _extrasActive ? selFill : _down == HitExtras ? downFill : _hover == HitExtras ? hoverFill : Color.Empty);
-                DrawGlyph(g, GlyphExtras, 14f, new Rectangle(r.X + S(14), r.Y, S(20), r.Height), p.Text);
-                int tx = r.X + S(46);
-                if (Wide && r.Right - S(8) - tx > S(20))
-                    using (Font f = Theme.UiFont(9.5f * 96f / 72f * _sc, FontStyle.Regular))
-                        TextRenderer.DrawText(g, Ui.Get(TextId.Extras), f, new Rectangle(tx, r.Y, r.Right - S(8) - tx, r.Height), p.Text,
-                            TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
-            }
+            // unten: Extras, darunter Beenden
+            DrawBottom(g, ExtrasRect, GlyphExtras, Ui.Get(TextId.Extras),
+                _extrasActive ? selFill : _down == HitExtras ? downFill : _hover == HitExtras ? hoverFill : Color.Empty, p.Text);
+            DrawBottom(g, ExitRect, GlyphExit, Ui.Get(TextId.Exit),
+                _down == HitExit ? downFill : _hover == HitExit ? hoverFill : Color.Empty, p.Text);
 
             if (_overlay)
                 using (Pen pen = new Pen(p.Dark ? Color.FromArgb(60, 60, 60) : Color.FromArgb(224, 224, 224)))
                     g.DrawLine(pen, Width - 1, 0, Width - 1, Height);
+        }
+
+        private void DrawBottom(Graphics g, Rectangle r, char glyph, string text, Color fill, Color color)
+        {
+            Fill(g, r, fill);
+            DrawGlyph(g, glyph, 14f, new Rectangle(r.X + S(14), r.Y, S(20), r.Height), color);
+            int tx = r.X + S(46);
+            if (Wide && r.Right - S(8) - tx > S(20))
+                using (Font f = Theme.UiFont(9.5f * 96f / 72f * _sc, FontStyle.Regular))
+                    TextRenderer.DrawText(g, text, f, new Rectangle(tx, r.Y, r.Right - S(8) - tx, r.Height), color,
+                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
         }
 
         private void Fill(Graphics g, Rectangle r, Color c)
