@@ -256,7 +256,7 @@ namespace DockPilot
     {
         private const char GlyphMenu = '\uE700', GlyphPin = '\uE718', GlyphUnpin = '\uE77A';
         private const int HitMenu = -2, HitPin = -3, HitExtras = -4, HitExit = -5;
-        private const char GlyphExtras = '\uE713', GlyphExit = '\uE7E8';
+        private const char GlyphExtras = '\uE90F', GlyphExit = '\uE7E8'; // Extras: Schraubenschlüssel (Zahnrad nur für „Einstellungen“)
         private bool _extrasActive;
 
         private readonly float _sc;
