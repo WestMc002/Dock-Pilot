@@ -68,13 +68,34 @@ namespace DockPilot
         /// Zeilenabstand 47 statt 42 (Einstellungen bekommen mehr Luft), aber nur so weit, wie das Fenster samt Titelleiste
         /// auf den Bildschirm passt – z. B. bei 1080p und 150 % bleibt es beim alten Raster.
         /// </summary>
+        private int _pageH;                       // Höhe der Seiten (längere Seiten haben eine Bildlaufleiste)
+        private const int PageBase = 488;         // Wunschhöhe der Seiten; seit „Beenden“ in der Navigation 56 höher, damit zwischen
+                                                  // den Seiten und „Extras“ wieder Luft bleibt (früher 432)
+
+        /// <summary>
+        /// Höhe der Seiten: PageBase (mit _rowF gestreckt), auf kleinen Bildschirmen so weit kleiner, dass das Fenster in den
+        /// Arbeitsbereich passt, aber nie unter die frühere Höhe 432 (darunter würde die Navigation eng).
+        /// </summary>
+        private int PageHeight()
+        {
+            int want = RY(PageBase);
+            try
+            {
+                int avail = Screen.FromPoint(Cursor.Position).WorkingArea.Height;
+                int frame = SystemInformation.CaptionHeight + 2 * SystemInformation.FrameBorderSize.Height + S(16);
+                want = Math.Min(want, avail - frame - S(234));
+            }
+            catch { }
+            return Math.Max(S(432), want);
+        }
+
         private double RowFactor()
         {
             try
             {
                 int avail = Screen.FromPoint(Cursor.Position).WorkingArea.Height;
                 int frame = SystemInformation.CaptionHeight + 2 * SystemInformation.FrameBorderSize.Height + S(16);
-                int baseH = S(234) + S(432);                    // Fenster mit dem alten Raster
+                int baseH = S(234) + S(PageBase);               // Fenster mit dem alten Raster
                 int room = avail - frame - baseH;               // Platz für mehr Luft
                 int want = S(45);                               // 47er Raster: Seite (378 Einheiten ab 54) wird 45 Einheiten höher
                 if (room <= 0) return 1.0;
@@ -133,8 +154,9 @@ namespace DockPilot
             StartPosition = FormStartPosition.CenterScreen;
             _navSpace = settings.NavPinned ? S(NavFull) : S(NavCompact);
             _rowF = RowFactor();
-            // Höhe: Kopf, Seite (höchste Seite RY(432)) und Knopf-/Fußbereich wie bisher (660 bei 426 hoher Seite)
-            ClientSize = new Size(_navSpace + S(28) + S(ContentW) + S(28), S(234) + RY(432));
+            _pageH = PageHeight();
+            // Höhe: Kopf, Seite und Knopf-/Fußbereich
+            ClientSize = new Size(_navSpace + S(28) + S(ContentW) + S(28), S(234) + _pageH);
             Font = Theme.UiFont(13.5f * _sc, FontStyle.Regular);
             KeyPreview = true;
             DoubleBuffered = true;

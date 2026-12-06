@@ -73,7 +73,7 @@ namespace DockPilot
             int top = S(88);
             // Navigation links (eine Seite je Bereich, Vorlage: Wake on LAN / Monitor Dimmer), Inhalt rechts daneben.
             // Angepinnt schiebt sie den Inhalt, sonst liegt sie ausgeklappt über dem Inhalt.
-            int pageH = RY(432); // Höhe der Seiten; längere Seiten haben eine Bildlaufleiste (mit _rowF etwas höher, wenn der Bildschirm Platz hat)
+            int pageH = _pageH; // Höhe der Seiten (PageHeight); längere Seiten haben eine Bildlaufleiste
             int contentX = _navSpace + S(28);
             int colW = S(ContentW);
             _nav = new NavList(_sc);
