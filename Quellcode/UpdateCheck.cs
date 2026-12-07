@@ -2965,8 +2965,14 @@ function Test-Installer {
   }
   $p = Get-Process -Id $Installer -ErrorAction SilentlyContinue
   if (-not $p) { $script:endConfirmed = $true; return $false }
-  if ($instTicks -ne $null) { $now = Get-InstallerTicks; if ($now -ne $null -and $now -ne $instTicks) { $script:endConfirmed = $true; return $false }; return $true }
-  # Identitaet ungeklaert (kein Handle, keine Startzeit): Ein Prozess mit dieser ID beweist nichts. Dann zaehlt nur
+  # Startzeiten vergleichbar: andere Startzeit = Update beendet, gleiche = laeuft noch. Laesst sich die Startzeit jetzt
+  # nicht mehr lesen (auch wenn sie anfangs lesbar war), ist die Identitaet ungeklaert wie ohne Startzeit (ab 1.98,
+  # globale Vorgabe vom 07.12.2026; bis 1.97 wartete der Helfer dann bis zu 15 Minuten).
+  if ($instTicks -ne $null) {
+    $now = Get-InstallerTicks
+    if ($now -ne $null) { if ($now -ne $instTicks) { $script:endConfirmed = $true; return $false }; return $true }
+  }
+  # Identitaet ungeklaert (kein Handle, Startzeiten nicht vergleichbar): Ein Prozess mit dieser ID beweist nichts. Dann zaehlt nur
   # noch die Ergebnisdatei dieses Versuchs (oben); kommt sie nicht innerhalb einer kurzen Frist, endet das Warten,
   # und ohne Ergebnis wird ein unklarer Zustand gemeldet (kein Neustart). Nur wenn gar kein Prozess mit dieser ID
   # mehr laeuft, ist das Update sicher beendet (siehe oben).
