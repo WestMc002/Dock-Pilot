@@ -272,8 +272,11 @@ next update; until then Dock Pilot opens the German manual. If administrator
 rights are needed for this, the update runs in a folder that only
 administrators can write to, and Dock Pilot then starts again with normal
 rights. If Dock Pilot itself is running with administrator rights, it
-restarts with normal rights in the same user account for the update and only
-installs once the previous instance has safely ended. If the Windows shell
+restarts with normal rights in the same user account for the update. The new
+instance only installs if it has taken over and confirmed the update order of
+the previous instance, and only once the previous instance has safely ended.
+Only exactly the version that was approved is installed; if a different one
+has been released in the meantime, Dock Pilot asks again. If the Windows shell
 belongs to another user account, please start Dock Pilot normally in your own
 account. If the PC demonstrably has no normal rights (User Account Control
 off or the built-in "Administrator" account, e.g. on Windows Server), the

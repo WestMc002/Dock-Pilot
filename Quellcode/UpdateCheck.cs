@@ -531,17 +531,30 @@ namespace DockPilot
         }
 
         /// <summary>
-        /// Dock Pilot mit normalen Rechten neu starten („--aktualisieren &lt;ID&gt; &lt;Startzeit&gt; [/tray]“): Der Explorer
+        /// Dock Pilot mit normalen Rechten neu starten („--aktualisieren &lt;ID&gt; &lt;Kennung&gt; [/tray]“): Der Explorer
         /// der Windows-Oberfläche startet das Programm wie bei einem Doppelklick (IShellDispatch2.ShellExecute über das
         /// Desktop-Fenster). Kein Kopieren oder Verwenden fremder Token (bis 1.89 DuplicateTokenEx/CreateProcessWithTokenW –
         /// dieses Muster lösten Virenscanner bei einem anderen Programm als Fehlalarm aus; Vorgabe vom 29.11.2026).
-        /// Gestartet wird nur, wenn die Oberfläche mit normalen Rechten im eigenen Benutzerkonto läuft. Danach wartet diese
-        /// Instanz höchstens 10 s, bis die neue läuft; erst dann meldet sie Erfolg, und der Aufrufer beendet sich. Die neue
-        /// Instanz wartet auf das bestätigte Ende dieser Instanz (WaitForOldInstance) und die Einzelinstanz-Sperre und
-        /// installiert dann ohne weitere Rückfrage.
+        /// Gestartet wird nur, wenn die Oberfläche mit normalen Rechten im eigenen Benutzerkonto läuft.
+        /// Updateauftrag ab 1.97 (globale Vorgabe vom 07.12.2026): Diese
+        /// Instanz legt vor dem Start einen Kanal (Named Pipe, nur eine Verbindung, nur das eigene Benutzerkonto) mit einer
+        /// einmaligen Kennung an. Die neue Instanz verbindet sich, prüft, dass der Kanal von dieser Instanz (Prozess-ID und
+        /// dieselbe EXE) stammt, übernimmt den Auftrag und bestätigt ihn (AcceptRestart). Diese Instanz prüft ihrerseits, dass
+        /// die Gegenseite dieselbe EXE ist, und beendet sich nur nach der Bestätigung (zusammen mit dem Start höchstens 10 s).
+        /// Der Auftrag nennt die Version und die Prüfsumme aus dem signierten Manifest des Release, dem der Benutzer
+        /// zugestimmt hat (bzw. das das automatische Update gewählt hat); die neue Instanz installiert nur genau dieses
+        /// Release ohne Rückfrage (Program.ApprovedVersion/ApprovedSha256, TrayContext).
+        /// Bis 1.96 genügte irgendeine neu gestartete Instanz derselben EXE (NewInstanceRunning), und „--aktualisieren“
+        /// installierte ohne Auftrag einer alten Instanz. Die neue Instanz wartet danach auf das bestätigte Ende dieser
+        /// Instanz (WaitForOldInstance) und die Einzelinstanz-Sperre und installiert dann ohne weitere Rückfrage.
         /// </summary>
-        public static bool RestartUnelevated(bool tray)
+        public static bool RestartUnelevated(bool tray, ReleaseInfo release)
         {
+            if (!IsOrderVersion(release == null ? null : release.Version) || !IsOrderSha(release == null ? null : release.Sha256))
+            {
+                Log.Write("Update", "Kein Neustart mit normalen Rechten – Version oder Prüfsumme des Updates fehlen.");
+                return false;
+            }
             // keine neue Arbeit mehr beginnen; läuft gerade welche (dieser Aufruf kommt aus dem UI-Thread und darf nicht
             // warten), kein Neustart – das automatische Update versucht es später erneut
             if (!Work.Close(0))
@@ -550,11 +563,11 @@ namespace DockPilot
                 return false;
             }
             bool ok = false;
-            try { ok = RestartUnelevatedCore(tray); return ok; }
+            try { ok = RestartUnelevatedCore(tray, release); return ok; }
             finally { if (!ok) Work.Open(); }
         }
 
-        private static bool RestartUnelevatedCore(bool tray)
+        private static bool RestartUnelevatedCore(bool tray, ReleaseInfo release)
         {
             try
             {
@@ -566,51 +579,235 @@ namespace DockPilot
                         : "Kein Neustart mit normalen Rechten – die Windows-Oberfläche läuft nicht nachweislich mit normalen Rechten.");
                     return false;
                 }
-                long start = OwnStartTime();
-                if (start <= 0)
-                {
-                    Log.Write("Update", "Kein Neustart mit normalen Rechten – die Startzeit dieser Instanz ist nicht lesbar.");
-                    return false;
-                }
                 string exe = Application.ExecutablePath;
                 int self = Process.GetCurrentProcess().Id;
-                string args = "--aktualisieren " + self.ToString(CultureInfo.InvariantCulture) + " " +
-                              start.ToString(CultureInfo.InvariantCulture) + (tray ? " /tray" : "");
-                DateTime requested = DateTime.Now.AddSeconds(-1);
-                ShellExecuteAsDesktop(exe, args, Path.GetDirectoryName(exe));
-                // Rückmeldung abwarten: läuft eine neue Instanz derselben EXE?
-                Stopwatch timer = Stopwatch.StartNew();
-                while (timer.ElapsedMilliseconds < 10000)
+                string token = Guid.NewGuid().ToString("N");
+                string args = "--aktualisieren " + self.ToString(CultureInfo.InvariantCulture) + " " + token + (tray ? " /tray" : "");
+                System.IO.Pipes.NamedPipeServerStream pipe;
+                try { pipe = CreateRestartPipe(token); }
+                catch (Exception ex)
                 {
-                    if (NewInstanceRunning(exe, self, requested))
+                    Log.Write("Update", "Kein Neustart mit normalen Rechten – Kanal für den Updateauftrag nicht angelegt: " + ex.Message);
+                    return false;
+                }
+                using (pipe)
+                {
+                    Stopwatch timer = Stopwatch.StartNew();
+                    ShellExecuteAsDesktop(exe, args, Path.GetDirectoryName(exe));
+                    // Auftrag übergeben und Bestätigung abwarten (zusammen mit dem Start höchstens 10 s, mindestens 5 s)
+                    string problem = HandOverRestart(pipe, token, self, release.Version, release.Sha256.ToLowerInvariant(),
+                        Math.Max(5000, 10000 - (int)timer.ElapsedMilliseconds));
+                    if (problem == null)
                     {
-                        Log.Write("Update", "Mit normalen Rechten neu gestartet, um das Update zu installieren.");
+                        Log.Write("Update", "Mit normalen Rechten neu gestartet, die neue Instanz hat den Updateauftrag übernommen.");
                         return true;
                     }
-                    Thread.Sleep(200);
+                    Log.Write("Update", "Neustart mit normalen Rechten nicht bestätigt – " + problem + ".");
+                    return false;
                 }
-                Log.Write("Update", "Neustart mit normalen Rechten nicht bestätigt – keine neue Instanz innerhalb von 10 Sekunden.");
-                return false;
             }
             catch (Exception ex) { Log.Write("Update", ex); return false; }
         }
 
-        /// <summary>Läuft eine andere, nach requested gestartete Instanz derselben EXE?</summary>
-        private static bool NewInstanceRunning(string exe, int self, DateTime requested)
+        // Updateauftrag über eine Named Pipe (ab 1.97)
+        // Zeile 1 (alte → neue Instanz): "<RestartOrder> <Kennung> <Prozess-ID der alten Instanz> <Version> <SHA-256>"
+        //   (Version und SHA-256 aus dem signierten Manifest des zugestimmten Release)
+        // Zeile 2 (neue → alte Instanz): "OK <Kennung>"
+        private const string RestartOrder = "DOCK-PILOT-UPDATEAUFTRAG-2";
+
+        /// <summary>Version im Auftrag: 2 bis 4 Zahlen mit Punkten, höchstens 32 Zeichen.</summary>
+        private static bool IsOrderVersion(string v)
         {
-            foreach (Process p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)))
+            if (v == null || v.Length > 32) return false;
+            try { return Regex.IsMatch(v, "^[0-9]{1,9}(\\.[0-9]{1,9}){1,3}$", RegexOptions.None, RxTimeout); }
+            catch (RegexMatchTimeoutException) { return false; }
+        }
+
+        /// <summary>Prüfsumme im Auftrag: SHA-256 als 64 Hex-Zeichen (Groß- oder Kleinschreibung).</summary>
+        private static bool IsOrderSha(string sha)
+        {
+            if (sha == null || sha.Length != 64) return false;
+            try { return Regex.IsMatch(sha, "^[0-9a-fA-F]{64}$", RegexOptions.None, RxTimeout); }
+            catch (RegexMatchTimeoutException) { return false; }
+        }
+
+        private static string RestartPipeName(string token) { return "Dock-Pilot-Updateauftrag-" + token; }
+
+        /// <summary>
+        /// Kanal der alten Instanz: nur eine Instanz (gibt es den Namen schon, schlägt das Anlegen fehl), Zugriff nur für das
+        /// eigene Benutzerkonto. Ohne diese Freigabe dürfte die neue Instanz mit normalen Rechten den Kanal der erhöhten
+        /// nicht öffnen.
+        /// </summary>
+        private static System.IO.Pipes.NamedPipeServerStream CreateRestartPipe(string token)
+        {
+            System.Security.Principal.SecurityIdentifier user = System.Security.Principal.WindowsIdentity.GetCurrent().User;
+            if (user == null) throw new InvalidOperationException("Benutzerkonto nicht lesbar.");
+            System.IO.Pipes.PipeSecurity sec = new System.IO.Pipes.PipeSecurity();
+            sec.AddAccessRule(new System.IO.Pipes.PipeAccessRule(user,
+                System.IO.Pipes.PipeAccessRights.ReadWrite | System.IO.Pipes.PipeAccessRights.Synchronize,
+                System.Security.AccessControl.AccessControlType.Allow));
+            return new System.IO.Pipes.NamedPipeServerStream(RestartPipeName(token), System.IO.Pipes.PipeDirection.InOut, 1,
+                System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous, 256, 256, sec);
+        }
+
+        /// <summary>
+        /// Alte Instanz: auf die neue warten, prüfen, dass sie dieselbe EXE ist, Auftrag senden, Bestätigung lesen.
+        /// null = übernommen, sonst der Grund (für das Fehlerprotokoll).
+        /// </summary>
+        private static string HandOverRestart(System.IO.Pipes.NamedPipeServerStream pipe, string token, int self,
+            string version, string sha256, int timeout)
+        {
+            Stopwatch timer = Stopwatch.StartNew();
+            IAsyncResult wait = pipe.BeginWaitForConnection(null, null);
+            if (!wait.AsyncWaitHandle.WaitOne(timeout))
+                return "keine Verbindung der neuen Instanz innerhalb von " + (timeout / 1000).ToString(CultureInfo.InvariantCulture) + " Sekunden";
+            pipe.EndWaitForConnection(wait);
+            uint client;
+            if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out client))
+                return "Prozess-ID der Gegenseite nicht lesbar (Fehler " + Marshal.GetLastWin32Error().ToString(CultureInfo.InvariantCulture) + ")";
+            if (!IsThisExe((int)client))
+                return "Verbindung von einem anderen Programm (Prozess-ID " + client.ToString(CultureInfo.InvariantCulture) + ")";
+            string order = RestartOrder + " " + token + " " + self.ToString(CultureInfo.InvariantCulture) + " " + version + " " + sha256;
+            string answer = PipeExchange(pipe, order, true, Math.Max(1000, timeout - (int)timer.ElapsedMilliseconds), null);
+            if (answer == null) return "keine Bestätigung des Updateauftrags";
+            if (answer != "OK " + token) return "unerwartete Antwort der neuen Instanz";
+            return null;
+        }
+
+        /// <summary>
+        /// Neue Instanz nach „--aktualisieren &lt;Prozess-ID&gt; &lt;Kennung&gt;“: den Auftrag über den Kanal der alten
+        /// Instanz übernehmen und bestätigen. Nur wenn das gelingt, wird ohne Rückfrage installiert. Geprüft wird, dass der
+        /// Kanal von genau der übergebenen Prozess-ID stammt, dass dieser Prozess dieselbe EXE ist und dass der Auftrag
+        /// Kennung und Prozess-ID enthält. version/sha256: das zugestimmte Release; installiert wird später nur, wenn das
+        /// dann gefundene Release genau diese Version und Prüfsumme hat. Solange die Verbindung besteht, läuft die alte Instanz noch; ihre Startzeit
+        /// (startTime) bindet das spätere Warten auf ihr Ende (WaitForOldInstance) an genau diesen Prozess.
+        /// Läuft vor der Einzelinstanz-Sperre (die alte Instanz hält sie noch). null = übernommen, sonst der Grund.
+        /// </summary>
+        public static string AcceptRestart(int oldPid, string token, out long startTime, out string version, out string sha256)
+        {
+            startTime = 0;
+            version = null;
+            sha256 = null;
+            if (!IsAttemptId(token)) return "ohne gültige Kennung";
+            if (oldPid <= 0 || oldPid == Process.GetCurrentProcess().Id) return "ohne gültige Prozess-ID der alten Instanz";
+            try
+            {
+                using (System.IO.Pipes.NamedPipeClientStream pipe = new System.IO.Pipes.NamedPipeClientStream(".", RestartPipeName(token),
+                    System.IO.Pipes.PipeDirection.InOut, System.IO.Pipes.PipeOptions.None))
+                {
+                    try { pipe.Connect(5000); }
+                    catch (TimeoutException) { return "kein Updateauftrag der alten Instanz vorhanden"; }
+                    uint server;
+                    if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out server))
+                        return "Herkunft des Updateauftrags nicht lesbar (Fehler " + Marshal.GetLastWin32Error().ToString(CultureInfo.InvariantCulture) + ")";
+                    if ((int)server != oldPid)
+                        return "Updateauftrag nicht von der alten Instanz (Prozess-ID " + server.ToString(CultureInfo.InvariantCulture) + ")";
+                    if (!IsThisExe(oldPid)) return "die alte Instanz ist nicht dieses Programm";
+                    long start = StartFileTime(oldPid);
+                    if (start <= 0) return "Startzeit der alten Instanz nicht lesbar";
+                    string head = RestartOrder + " " + token + " " + oldPid.ToString(CultureInfo.InvariantCulture) + " ";
+                    Predicate<string> valid = delegate (string line)
+                    {
+                        if (line == null || !line.StartsWith(head, StringComparison.Ordinal)) return false;
+                        string[] rest = line.Substring(head.Length).Split(' ');
+                        return rest.Length == 2 && IsOrderVersion(rest[0]) && IsOrderSha(rest[1]);
+                    };
+                    string reply = PipeExchange(pipe, "OK " + token, false, 5000, valid);
+                    if (!valid(reply)) return "Updateauftrag nicht übernommen";
+                    string[] parts = reply.Substring(head.Length).Split(' ');
+                    startTime = start;
+                    version = parts[0];
+                    sha256 = parts[1].ToLowerInvariant();
+                    return null;
+                }
+            }
+            catch (Exception ex) { return "Updateauftrag nicht übernommen: " + ex.Message; }
+        }
+
+        /// <summary>
+        /// Eine Zeile austauschen, mit Zeitlimit (danach schließt der Aufrufer den Kanal, das bricht das Lesen ab).
+        /// sendFirst = true: send schicken, dann eine Zeile lesen und liefern. sendFirst = false: eine Zeile lesen; nur wenn
+        /// accept sie annimmt, send schicken und warten, bis die Gegenseite sie gelesen hat. Liefert die gelesene Zeile
+        /// oder null.
+        /// </summary>
+        private static string PipeExchange(System.IO.Pipes.PipeStream pipe, string send, bool sendFirst, int timeout, Predicate<string> accept)
+        {
+            string result = null;
+            Thread t = new Thread(delegate ()
             {
                 try
                 {
-                    if (p.Id == self || p.HasExited) continue;
-                    if (p.StartTime < requested) continue;
-                    if (string.Equals(p.MainModule.FileName, exe, StringComparison.OrdinalIgnoreCase)) return true;
+                    byte[] data = Encoding.ASCII.GetBytes(send + "\n");
+                    if (sendFirst)
+                    {
+                        pipe.Write(data, 0, data.Length);
+                        pipe.Flush();
+                        result = ReadPipeLine(pipe);
+                        return;
+                    }
+                    string line = ReadPipeLine(pipe);
+                    if (line == null || accept == null || !accept(line)) { result = line; return; }
+                    pipe.Write(data, 0, data.Length);
+                    pipe.Flush();
+                    pipe.WaitForPipeDrain();
+                    result = line;
                 }
-                catch { }
-                finally { p.Dispose(); }
-            }
-            return false;
+                catch { result = null; }
+            });
+            t.IsBackground = true;
+            t.Start();
+            return t.Join(timeout) ? result : null;
         }
+
+        /// <summary>Eine Zeile (ASCII, ohne Zeilenende, höchstens 200 Zeichen) lesen; null bei Ende oder zu lang.
+        /// Der längste Auftrag hat 26 + 32 + 10 + 32 + 64 Zeichen und 4 Leerzeichen (168).</summary>
+        private static string ReadPipeLine(Stream s)
+        {
+            StringBuilder line = new StringBuilder();
+            while (line.Length < 200)
+            {
+                int b = s.ReadByte();
+                if (b < 0) return null;
+                if (b == '\n') return line.ToString();
+                line.Append((char)b);
+            }
+            return null;
+        }
+
+        /// <summary>Läuft im Prozess mit dieser ID dieselbe EXE (vollständiger Pfad, auch bei Prozessen mit Adminrechten lesbar)?</summary>
+        private static bool IsThisExe(int pid)
+        {
+            IntPtr h = OpenProcess(0x1000, false, (uint)pid); // PROCESS_QUERY_LIMITED_INFORMATION
+            if (h == IntPtr.Zero) return false;
+            try
+            {
+                StringBuilder path = new StringBuilder(1024);
+                int size = path.Capacity;
+                return QueryFullProcessImageName(h, 0, path, ref size) &&
+                    string.Equals(path.ToString(0, size), Application.ExecutablePath, StringComparison.OrdinalIgnoreCase);
+            }
+            finally { CloseHandle(h); }
+        }
+
+        /// <summary>Startzeit eines Prozesses als FILETIME (UTC), wie GetProcessTimes sie liefert; 0 = nicht lesbar.</summary>
+        private static long StartFileTime(int pid)
+        {
+            IntPtr h = OpenProcess(0x1000, false, (uint)pid);
+            if (h == IntPtr.Zero) return 0;
+            try
+            {
+                long c, e, k, u;
+                return GetProcessTimes(h, out c, out e, out k, out u) ? c : 0;
+            }
+            finally { CloseHandle(h); }
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool GetNamedPipeClientProcessId(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, out uint clientProcessId);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool GetNamedPipeServerProcessId(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, out uint serverProcessId);
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder name, ref int size);
 
         /// <summary>
         /// Programm über den Explorer der Windows-Oberfläche starten (läuft dann mit dessen Rechten, also normal):
@@ -824,18 +1021,6 @@ namespace DockPilot
             catch { return false; }
         }
 
-        /// <summary>Startzeit der eigenen Instanz als FILETIME (UTC), wie GetProcessTimes sie liefert; 0 = unbekannt.</summary>
-        private static long OwnStartTime()
-        {
-            try
-            {
-                long creation, exit, kernel, user;
-                using (Process p = Process.GetCurrentProcess())
-                    if (GetProcessTimes(p.Handle, out creation, out exit, out kernel, out user)) return creation;
-            }
-            catch { }
-            return 0;
-        }
 
         /// <summary>
         /// „--aktualisieren“: auf das bestätigte Ende der alten Instanz (Prozess-ID plus Startzeit) warten, höchstens
@@ -1732,7 +1917,7 @@ namespace DockPilot
                 if (MessageBox.Show(owner,
                     Ui.Get(TextId.AskRestartUnelevated, AppInfo.ShortVersion(release.Version)),
                     "Update", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                if (RestartUnelevated(owner == null))
+                if (RestartUnelevated(owner == null, release))
                 {
                     if (ExitRequested != null) ExitRequested(null, EventArgs.Empty);
                     return;

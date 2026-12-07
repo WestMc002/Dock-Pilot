@@ -19,6 +19,10 @@ namespace DockPilot
         /// Rechten neu gestartet – nach dem Start ohne weitere Rückfrage aktualisieren.</summary>
         internal static bool InstallNow;
 
+        /// <summary>Nach „--aktualisieren“ mit übernommenem Auftrag: Version und SHA-256 (aus dem signierten Manifest) des
+        /// Release, dem in der alten Instanz zugestimmt wurde. Nur genau dieses Release wird ohne Rückfrage installiert.</summary>
+        internal static string ApprovedVersion, ApprovedSha256;
+
         /// <summary>„--aktualisieren“, aber das Ende der alten Instanz ließ sich nicht bestätigen: nicht installieren.</summary>
         internal static bool OldInstanceUnclear;
 
@@ -44,15 +48,22 @@ namespace DockPilot
             // ab 1.71 folgt die Versuchskennung (32 Hex-Zeichen): nur das Ergebnis genau dieses Versuchs lesen
             int at = Array.FindIndex(args, a => string.Equals(a, "--nach-update", StringComparison.OrdinalIgnoreCase));
             if (at >= 0 && at + 1 < args.Length && Updater.IsAttemptId(args[at + 1])) UpdateAttempt = args[at + 1];
-            // „--aktualisieren <Prozess-ID> <Startzeit>“: Kennung der alten (erhöhten) Instanz, auf deren Ende gewartet wird
+            // „--aktualisieren <Prozess-ID> <Kennung>“ (ab 1.97): Prozess-ID der alten (erhöhten) Instanz und einmalige
+            // Kennung ihres Updateauftrags. Installiert wird nur, wenn der Auftrag über den Kanal (Named Pipe) dieser
+            // Instanz übernommen und bestätigt ist; sonst läuft Dock Pilot normal weiter (globale Vorgabe vom 07.12.2026).
+            // Das geschieht vor der Einzelinstanz-Sperre, denn die alte Instanz hält sie, bis sie die Bestätigung hat.
             int an = Array.FindIndex(args, a => string.Equals(a, "--aktualisieren", StringComparison.OrdinalIgnoreCase));
-            InstallNow = an >= 0;
             int oldPid = 0;
             long oldStart = 0;
-            if (an >= 0 && an + 2 < args.Length)
+            if (an >= 0)
             {
-                int.TryParse(args[an + 1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out oldPid);
-                long.TryParse(args[an + 2], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out oldStart);
+                string token = an + 2 < args.Length ? args[an + 2] : null;
+                if (an + 1 < args.Length)
+                    int.TryParse(args[an + 1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out oldPid);
+                string refused = Updater.AcceptRestart(oldPid, token, out oldStart, out ApprovedVersion, out ApprovedSha256);
+                InstallNow = refused == null;
+                if (refused != null)
+                    DockPilot.Log.Write("Update", "Start mit „--aktualisieren“ ohne Updateauftrag – nicht installiert (" + refused + ").");
             }
             bool restart = afterUpdate || InstallNow;
             // gemeinsame Frist für das Ende der alten Instanz und die Freigabe der Sperre

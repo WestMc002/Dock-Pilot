@@ -286,8 +286,11 @@ nächsten Update; bis dahin öffnet Dock Pilot die deutsche Anleitung. Ist dafü
 Administratorrecht nötig, läuft das Update in einem nur für Administratoren
 beschreibbaren Ordner, und Dock Pilot startet danach wieder mit normalen Rechten.
 Läuft Dock Pilot selbst gerade mit Administratorrechten, startet es sich für das
-Update mit normalen Rechten im selben Benutzerkonto neu und installiert erst,
-wenn die bisherige Instanz sicher beendet ist. Gehört die Windows-Oberfläche
+Update mit normalen Rechten im selben Benutzerkonto neu. Die neue Instanz
+installiert nur, wenn sie den Updateauftrag der bisherigen Instanz übernommen
+und bestätigt hat, und erst, wenn die bisherige Instanz sicher beendet ist.
+Installiert wird nur genau die Version, der zugestimmt wurde; ist inzwischen
+eine andere erschienen, fragt Dock Pilot erneut. Gehört die Windows-Oberfläche
 einem anderen Benutzerkonto, bitte Dock Pilot im eigenen Konto normal starten.
 Gibt es auf dem PC nachweislich keine normalen Rechte (Benutzerkontensteuerung
 aus oder eingebautes Konto "Administrator", z. B. auf Windows Server), wird mit
