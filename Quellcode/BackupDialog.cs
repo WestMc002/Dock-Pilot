@@ -81,11 +81,12 @@ namespace DockPilot
             y += S(30);
 
             // Liste der Einträge in einer Karte (ab 1.99 nach „Listen in Karten“: runde Ecken, Luft oben und unten,
-            // schmale Bildlaufleiste wie in Windows 11; sechs ganze Zeilen hoch)
+            // schmale Bildlaufleiste wie in Windows 11; sechs ganze Zeilen hoch). Ab 1.100 Zeilen fest 44 × Skalierung
+            // wie alle Auswahllisten in Dialogen (Ergänzung vom 10.12.2026; bis 1.99: 50), Trennlinie mit 12 Einzug.
             ListCard card = new ListCard(_p, _sc);
             ListBox list = card.List;
             list.DrawMode = DrawMode.OwnerDrawFixed;
-            list.ItemHeight = Math.Min(255, S(50));
+            list.ItemHeight = Math.Min(255, S(44));
             list.SelectionMode = SelectionMode.None;
             card.Bounds = new Rectangle(x, y, inner, card.HeightFor(6));
             if (_rows.Count == 0) list.Items.Add(new Row { Title = Ui.Get(TextId.NoItems), Detail = "" });
