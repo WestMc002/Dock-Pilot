@@ -122,8 +122,8 @@ namespace DockPilot
             if (Environment.OSVersion.Version.Build >= 22000) dd.DropShadowEnabled = false;
             dd.ImageScalingSize = new Size(IconWidth, IconPx);
             dd.Padding = new Padding(0, (int)(4 * Scale), 0, (int)(4 * Scale));
-            // Ordnermenüs: höchstens so viele Zeilen, danach Bildlauf (oben 4 + 2, unten 4 + 6 Luft, Rahmen 2)
-            if (_maxItems > 0) dd.MaximumSize = new Size(0, RowHeight * _maxItems + (int)(16 * Scale) + 2);
+            // Ordnermenüs: höchstens so viele Zeilen, danach Bildlauf (oben 4 + 2, unten 4 + 3 Luft, Rahmen 2)
+            if (_maxItems > 0) dd.MaximumSize = new Size(0, RowHeight * _maxItems + (int)Math.Round(13 * Scale) + 2);
             // gekürzte Namen zeigen den ganzen Namen als Tooltip
             if (_maxWidth > 0) dd.ShowItemToolTips = true;
             // Mausrad in langen Menüs (WinForms scrollt sonst nur über die Pfeile oben und unten)
@@ -273,7 +273,7 @@ namespace DockPilot
                 item.DropDownItems.Clear();
                 dd.Items.Add(new MenuSpacer((int)Math.Round(2 * Scale)));
                 fill(dd.Items);
-                dd.Items.Add(new MenuSpacer((int)(6 * Scale)));
+                dd.Items.Add(BottomSpacer());
                 dd.ResumeLayout();
             };
             return item;
@@ -295,12 +295,24 @@ namespace DockPilot
         /// <summary>Unsichtbare Leerzeile unter dem letzten Eintrag (Padding.Bottom wird von Windows ignoriert).</summary>
         public void End()
         {
-            // oben gleich viel Luft wie unten: Padding oben (4) + 2 = Leerzeile unten (6), wie bei den Ordnermenüs
-            // (nicht beim Tray-Menü mit Kopfzeile – dessen Maße folgen der Vorlage Monitor Dimmer)
-            if (Menu.Items.Count > 0 && !(Menu.Items[0] is MenuSpacer) && !(Menu.Items[0] is MenuHeader))
+            // Tray-Menü mit Kopfzeile: Maße nach der Vorlage Monitor Dimmer (Leerzeile unten 6 × Skalierung)
+            if (Menu.Items.Count > 0 && Menu.Items[0] is MenuHeader)
+            {
+                Menu.Items.Add(new MenuSpacer((int)(6 * Scale)));
+                return;
+            }
+            // übrige Menüs wie die Ordnermenüs: oben Padding (4) + 2, unten BottomSpacer
+            if (Menu.Items.Count > 0 && !(Menu.Items[0] is MenuSpacer))
                 Menu.Items.Insert(0, new MenuSpacer((int)Math.Round(2 * Scale)));
-            Menu.Items.Add(new MenuSpacer((int)(6 * Scale)));
+            Menu.Items.Add(BottomSpacer());
         }
+
+        /// <summary>
+        /// Leerzeile unter dem letzten Eintrag der Ordner- und Kontextmenüs: 3 × Skalierung (bis 1.98: 6). Windows rechnet
+        /// unten trotz allem etwas Rand dazu; mit 6 war unten sichtbar mehr Luft als oben (bei 175 % gemessen 27 zu 22 px
+        /// vom Rahmen bis zum Text).
+        /// </summary>
+        private MenuSpacer BottomSpacer() { return new MenuSpacer((int)Math.Round(3 * Scale)); }
 
         // ------------------------------------------------------------------ Ordnermenüs
 
@@ -372,7 +384,7 @@ namespace DockPilot
                         dd.SuspendLayout();
                         item.DropDownItems.Clear();
                         FillFolder(item.DropDownItems, path, foldersFirst, filesOnly, false);
-                        dd.Items.Add(new MenuSpacer((int)(6 * Scale)));
+                        dd.Items.Add(BottomSpacer());
                         EnableReorder(dd, path);
                         dd.ResumeLayout();
                     };

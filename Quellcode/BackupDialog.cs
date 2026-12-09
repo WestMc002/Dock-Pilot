@@ -80,29 +80,18 @@ namespace DockPilot
             Controls.Add(sub);
             y += S(30);
 
-            // Liste der Einträge in einer Karte
-            Panel card = new Panel();
-            card.BackColor = _p.Card;
-            card.Padding = new Padding(1);
-            card.Bounds = new Rectangle(x, y, inner, S(300));
-            card.Paint += delegate (object s, PaintEventArgs e)
-            {
-                using (Pen pen = new Pen(_p.CardBorder)) e.Graphics.DrawRectangle(pen, 0, 0, card.Width - 1, card.Height - 1);
-            };
-            ListBox list = new ListBox();
-            list.BorderStyle = BorderStyle.None;
-            list.BackColor = _p.Card;
-            list.ForeColor = _p.Text;
+            // Liste der Einträge in einer Karte (ab 1.99 nach „Listen in Karten“: runde Ecken, Luft oben und unten,
+            // schmale Bildlaufleiste wie in Windows 11; sechs ganze Zeilen hoch)
+            ListCard card = new ListCard(_p, _sc);
+            ListBox list = card.List;
             list.DrawMode = DrawMode.OwnerDrawFixed;
             list.ItemHeight = Math.Min(255, S(50));
-            list.IntegralHeight = false;
             list.SelectionMode = SelectionMode.None;
-            list.Dock = DockStyle.Fill;
+            card.Bounds = new Rectangle(x, y, inner, card.HeightFor(6));
             if (_rows.Count == 0) list.Items.Add(new Row { Title = Ui.Get(TextId.NoItems), Detail = "" });
             else foreach (Row r in _rows) list.Items.Add(r);
             list.DrawItem += DrawRow;
             list.HandleCreated += delegate { if (_p.Dark) try { SetWindowTheme(list.Handle, "DarkMode_Explorer", null); } catch { } };
-            card.Controls.Add(list);
             Controls.Add(card);
             y += card.Height + S(16);
 

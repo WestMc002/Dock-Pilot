@@ -1115,7 +1115,17 @@ namespace DockPilot
         /// <summary>Startzeit dieser Instanz (UTC-Ticks): Die Skripte erkennen die alte Instanz an Prozess-ID und Startzeit.</summary>
         private static long ProcessStartTicks
         {
-            get { try { return Process.GetCurrentProcess().StartTime.ToUniversalTime().Ticks; } catch { return 0; } }
+            get
+            {
+                // wie Get-OldStartTicks in den Skripten über GetProcessTimes (ab 1.99), als UTC-Ticks
+                try
+                {
+                    long c, e, k, u;
+                    if (GetProcessTimes(Process.GetCurrentProcess().Handle, out c, out e, out k, out u)) return DateTime.FromFileTimeUtc(c).Ticks;
+                }
+                catch { }
+                try { return Process.GetCurrentProcess().StartTime.ToUniversalTime().Ticks; } catch { return 0; }
+            }
         }
 
         /// <summary>Gültige Versuchskennung (32 Hex-Zeichen, klein)?</summary>
@@ -2036,12 +2046,34 @@ namespace DockPilot
         // lesen $ScriptFile einmal in den Speicher, prüfen die SHA-256 gegen $ScriptHash und führen genau diese Bytes aus.
         // RestartScript: Neustarthelfer mit normalen Rechten für Update und Wiederherstellung mit Administratorrechten.
         private const string InstallLoader = @"
-# alte Instanz an Prozess-ID und Startzeit erkennen (eine wiederverwendete Prozess-ID gilt nicht als alte Instanz)
+# Startzeit ueber OpenProcess 0x1000 und GetProcessTimes (ab 1.99, globale Vorgabe vom 08.12.2026): Process.StartTime
+# braucht vollen Zugriff und scheitert ohne Adminrechte bei einer alten Instanz mit Adminrechten, die dann faelschlich
+# als laufend galt. Gehoert die Prozess-ID inzwischen einem anderen Programm, ist die alte Instanz beendet.
+function Get-OldStartTicks {
+  try {
+    if (-not ('DockPilotStartzeit.Zeit' -as [type])) {
+      $sz = '[DllImport(""kernel32.dll"")] public static extern IntPtr OpenProcess(int access, bool inherit, int pid); [DllImport(""kernel32.dll"")] public static extern bool CloseHandle(IntPtr handle); [DllImport(""kernel32.dll"")] public static extern bool GetProcessTimes(IntPtr handle, out long creation, out long exit, out long kernel, out long user);'
+      Add-Type -MemberDefinition $sz -Name 'Zeit' -Namespace 'DockPilotStartzeit' | Out-Null
+    }
+    $h = [DockPilotStartzeit.Zeit]::OpenProcess(0x1000, $false, $ProcessId)
+    if ($h -eq [IntPtr]::Zero) { return $null }
+    try {
+      $c = 0L; $e = 0L; $kt = 0L; $u = 0L
+      if ([DockPilotStartzeit.Zeit]::GetProcessTimes($h, [ref]$c, [ref]$e, [ref]$kt, [ref]$u)) { return [DateTime]::FromFileTimeUtc($c).Ticks }
+      return $null
+    } finally { [void][DockPilotStartzeit.Zeit]::CloseHandle($h) }
+  } catch { return $null }
+}
+# alte Instanz an Prozess-ID und Startzeit erkennen (eine wiederverwendete Prozess-ID gilt nicht als alte Instanz);
+# Startzeit nicht lesbar = gilt weiter als laufend (vorsichtig)
 function Test-OldInstance {
   $p = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
   if (-not $p) { return $false }
-  if ($ProcessStart -gt 0) { try { return ($p.StartTime.ToUniversalTime().Ticks -eq $ProcessStart) } catch { return $true } }
-  return $true
+  if ($p.ProcessName -ne [System.IO.Path]::GetFileNameWithoutExtension($Exe)) { return $false }
+  if ($ProcessStart -le 0) { return $true }
+  $t = Get-OldStartTicks
+  if ($t -ne $null) { return ($t -eq $ProcessStart) }
+  try { return ($p.StartTime.ToUniversalTime().Ticks -eq $ProcessStart) } catch { return $true }
 }
 # Steuerdatei aus dem Temp-Ordner (Startdatei, Bestaetigung, Freigabe): einmal oeffnen und aus demselben Stream
 # hoechstens 257 Bytes lesen; mehr als 256 Bytes oder nicht lesbar = ungueltig ($null)
@@ -2509,12 +2541,34 @@ if (-not $Elevated -and -not $noRestart) {
 ";
 
         private const string RepairLoader = @"
-# alte Instanz an Prozess-ID und Startzeit erkennen (eine wiederverwendete Prozess-ID gilt nicht als alte Instanz)
+# Startzeit ueber OpenProcess 0x1000 und GetProcessTimes (ab 1.99, globale Vorgabe vom 08.12.2026): Process.StartTime
+# braucht vollen Zugriff und scheitert ohne Adminrechte bei einer alten Instanz mit Adminrechten, die dann faelschlich
+# als laufend galt. Gehoert die Prozess-ID inzwischen einem anderen Programm, ist die alte Instanz beendet.
+function Get-OldStartTicks {
+  try {
+    if (-not ('DockPilotStartzeit.Zeit' -as [type])) {
+      $sz = '[DllImport(""kernel32.dll"")] public static extern IntPtr OpenProcess(int access, bool inherit, int pid); [DllImport(""kernel32.dll"")] public static extern bool CloseHandle(IntPtr handle); [DllImport(""kernel32.dll"")] public static extern bool GetProcessTimes(IntPtr handle, out long creation, out long exit, out long kernel, out long user);'
+      Add-Type -MemberDefinition $sz -Name 'Zeit' -Namespace 'DockPilotStartzeit' | Out-Null
+    }
+    $h = [DockPilotStartzeit.Zeit]::OpenProcess(0x1000, $false, $ProcessId)
+    if ($h -eq [IntPtr]::Zero) { return $null }
+    try {
+      $c = 0L; $e = 0L; $kt = 0L; $u = 0L
+      if ([DockPilotStartzeit.Zeit]::GetProcessTimes($h, [ref]$c, [ref]$e, [ref]$kt, [ref]$u)) { return [DateTime]::FromFileTimeUtc($c).Ticks }
+      return $null
+    } finally { [void][DockPilotStartzeit.Zeit]::CloseHandle($h) }
+  } catch { return $null }
+}
+# alte Instanz an Prozess-ID und Startzeit erkennen (eine wiederverwendete Prozess-ID gilt nicht als alte Instanz);
+# Startzeit nicht lesbar = gilt weiter als laufend (vorsichtig)
 function Test-OldInstance {
   $p = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
   if (-not $p) { return $false }
-  if ($ProcessStart -gt 0) { try { return ($p.StartTime.ToUniversalTime().Ticks -eq $ProcessStart) } catch { return $true } }
-  return $true
+  if ($p.ProcessName -ne [System.IO.Path]::GetFileNameWithoutExtension($Exe)) { return $false }
+  if ($ProcessStart -le 0) { return $true }
+  $t = Get-OldStartTicks
+  if ($t -ne $null) { return ($t -eq $ProcessStart) }
+  try { return ($p.StartTime.ToUniversalTime().Ticks -eq $ProcessStart) } catch { return $true }
 }
 # Steuerdatei aus dem Temp-Ordner (Startdatei, Bestaetigung, Freigabe): einmal oeffnen und aus demselben Stream
 # hoechstens 257 Bytes lesen; mehr als 256 Bytes oder nicht lesbar = ungueltig ($null)
@@ -2827,12 +2881,34 @@ if ($Elevated) {
 ";
 
         private const string RestartScript = @"
-# alte Instanz an Prozess-ID und Startzeit erkennen (eine wiederverwendete Prozess-ID gilt nicht als alte Instanz)
+# Startzeit ueber OpenProcess 0x1000 und GetProcessTimes (ab 1.99, globale Vorgabe vom 08.12.2026): Process.StartTime
+# braucht vollen Zugriff und scheitert ohne Adminrechte bei einer alten Instanz mit Adminrechten, die dann faelschlich
+# als laufend galt. Gehoert die Prozess-ID inzwischen einem anderen Programm, ist die alte Instanz beendet.
+function Get-OldStartTicks {
+  try {
+    if (-not ('DockPilotStartzeit.Zeit' -as [type])) {
+      $sz = '[DllImport(""kernel32.dll"")] public static extern IntPtr OpenProcess(int access, bool inherit, int pid); [DllImport(""kernel32.dll"")] public static extern bool CloseHandle(IntPtr handle); [DllImport(""kernel32.dll"")] public static extern bool GetProcessTimes(IntPtr handle, out long creation, out long exit, out long kernel, out long user);'
+      Add-Type -MemberDefinition $sz -Name 'Zeit' -Namespace 'DockPilotStartzeit' | Out-Null
+    }
+    $h = [DockPilotStartzeit.Zeit]::OpenProcess(0x1000, $false, $ProcessId)
+    if ($h -eq [IntPtr]::Zero) { return $null }
+    try {
+      $c = 0L; $e = 0L; $kt = 0L; $u = 0L
+      if ([DockPilotStartzeit.Zeit]::GetProcessTimes($h, [ref]$c, [ref]$e, [ref]$kt, [ref]$u)) { return [DateTime]::FromFileTimeUtc($c).Ticks }
+      return $null
+    } finally { [void][DockPilotStartzeit.Zeit]::CloseHandle($h) }
+  } catch { return $null }
+}
+# alte Instanz an Prozess-ID und Startzeit erkennen (eine wiederverwendete Prozess-ID gilt nicht als alte Instanz);
+# Startzeit nicht lesbar = gilt weiter als laufend (vorsichtig)
 function Test-OldInstance {
   $p = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
   if (-not $p) { return $false }
-  if ($ProcessStart -gt 0) { try { return ($p.StartTime.ToUniversalTime().Ticks -eq $ProcessStart) } catch { return $true } }
-  return $true
+  if ($p.ProcessName -ne [System.IO.Path]::GetFileNameWithoutExtension($Exe)) { return $false }
+  if ($ProcessStart -le 0) { return $true }
+  $t = Get-OldStartTicks
+  if ($t -ne $null) { return ($t -eq $ProcessStart) }
+  try { return ($p.StartTime.ToUniversalTime().Ticks -eq $ProcessStart) } catch { return $true }
 }
 # Steuerdatei aus dem Temp-Ordner (Startdatei, Bestaetigung, Freigabe): einmal oeffnen und aus demselben Stream
 # hoechstens 257 Bytes lesen; mehr als 256 Bytes oder nicht lesbar = ungueltig ($null)
