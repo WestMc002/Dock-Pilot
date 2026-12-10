@@ -122,8 +122,8 @@ namespace DockPilot
             if (Environment.OSVersion.Version.Build >= 22000) dd.DropShadowEnabled = false;
             dd.ImageScalingSize = new Size(IconWidth, IconPx);
             dd.Padding = new Padding(0, (int)(4 * Scale), 0, (int)(4 * Scale));
-            // Ordnermenüs: höchstens so viele Zeilen, danach Bildlauf (oben 4 + 2, unten 4 + 3 Luft, Rahmen 2)
-            if (_maxItems > 0) dd.MaximumSize = new Size(0, RowHeight * _maxItems + (int)Math.Round(13 * Scale) + 2);
+            // Ordnermenüs: höchstens so viele Zeilen, danach Bildlauf (oben 4 + 2, unten 4 + 4 Luft, Rahmen 2)
+            if (_maxItems > 0) dd.MaximumSize = new Size(0, RowHeight * _maxItems + (int)Math.Round(14 * Scale) + 2);
             // gekürzte Namen zeigen den ganzen Namen als Tooltip
             if (_maxWidth > 0) dd.ShowItemToolTips = true;
             // Mausrad in langen Menüs (WinForms scrollt sonst nur über die Pfeile oben und unten)
@@ -308,11 +308,10 @@ namespace DockPilot
         }
 
         /// <summary>
-        /// Leerzeile unter dem letzten Eintrag der Ordner- und Kontextmenüs: 3 × Skalierung (bis 1.98: 6). Windows rechnet
-        /// unten trotz allem etwas Rand dazu; mit 6 war unten sichtbar mehr Luft als oben (bei 175 % gemessen 27 zu 22 px
-        /// vom Rahmen bis zum Text).
+        /// Leerzeile unter dem letzten Eintrag der Ordner- und Kontextmenüs: 4 × Skalierung nach der globalen Vorgabe vom
+        /// 10.12.2026 für Menüs ohne Kopf (1.99 und 1.100: 3; bis 1.98: 6, damals war unten sichtbar mehr Luft als oben).
         /// </summary>
-        private MenuSpacer BottomSpacer() { return new MenuSpacer((int)Math.Round(3 * Scale)); }
+        private MenuSpacer BottomSpacer() { return new MenuSpacer((int)Math.Round(4 * Scale)); }
 
         // ------------------------------------------------------------------ Ordnermenüs
 
