@@ -189,21 +189,33 @@ namespace DockPilot
             // „--aktualisieren“: mit normalen Rechten neu gestartet, um das Update zu installieren (ohne neue Rückfrage) –
             // aber nur das Release, dem in der alten Instanz zugestimmt wurde (Version und signierte Prüfsumme aus dem
             // Auftrag). Ist inzwischen ein anderes Release veröffentlicht, erneut fragen (Rückfrage mit der neuen Version).
-            if (Program.InstallNow && !Demo.Active && !Autostart.IsElevated)
+            // Wird der übernommene Auftrag nicht installiert (kein passendes Release, nicht installierbar, andere Version,
+            // Fehler), endet der Auftrag: Merker zurücksetzen und die normale Update-Prüfung starten (ab 1.102, globale
+            // Vorgabe vom 13.12.2026). Sonst bliebe „--aktualisieren“ für die ganze Laufzeit gesetzt und verhinderte z. B.
+            // den Neustart mit normalen Rechten beim automatischen Update (TryAutoUpdate).
+            if (Program.InstallNow && (Demo.Active || Autostart.IsElevated))
+                EndInstallNow(Demo.Active ? "Screenshot-Modus" : "läuft mit Administratorrechten", false);
+            if (Program.InstallNow)
                 Updater.CheckAsync(_settings, _invoker, false, delegate
                 {
                     ReleaseInfo found = Updater.Available;
-                    if (found == null || !Updater.CanInstall()) return;
+                    if (found == null || !Updater.CanInstall())
+                    {
+                        EndInstallNow(found == null ? "kein Update gefunden" : "Update hier nicht installierbar", true);
+                        return;
+                    }
                     if (!string.Equals(found.Version, Program.ApprovedVersion, StringComparison.Ordinal) ||
                         !string.Equals(found.Sha256, Program.ApprovedSha256, StringComparison.OrdinalIgnoreCase))
                     {
                         Log.Write("Update", "Updateauftrag für Version " + Program.ApprovedVersion + ", gefunden wurde " +
                             found.Version + " (oder eine andere Prüfsumme) – nicht ohne neue Zustimmung installiert.");
+                        Program.InstallNow = false;
                         Updater.InstallInteractive(VisibleForm, _invoker, null);
                         return;
                     }
                     Updater.InstallSilently(_invoker, trayOnly, delegate (string error)
                     {
+                        EndInstallNow("Installation fehlgeschlagen", true);
                         MessageBox.Show(Ui.Get(TextId.UpdateNotInstalledError, error),
                             AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     });
@@ -219,6 +231,19 @@ namespace DockPilot
             _autoRetry.Tick += delegate { _autoRetry.Stop(); TryAutoUpdate(); };
             SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
             CheckOldTask();
+        }
+
+        /// <summary>
+        /// Übernommenen Updateauftrag beenden, ohne zu installieren: Merker zurücksetzen, Grund ins Fehlerprotokoll und
+        /// (wenn gewünscht) die normale Update-Prüfung mit automatischem Aktualisieren starten.
+        /// </summary>
+        private void EndInstallNow(string reason, bool check)
+        {
+            if (!Program.InstallNow) return;
+            Program.InstallNow = false;
+            Log.Write("Update", "Updateauftrag übernommen, aber nicht installiert (" + reason + ") – normale Update-Prüfung.");
+            if (check && !Demo.Active)
+                Updater.CheckAsync(_settings, _invoker, false, delegate { TryAutoUpdate(); });
         }
 
         /// <summary>
