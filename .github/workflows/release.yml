@@ -84,10 +84,14 @@ jobs:
         run: |
           [Console]::OutputEncoding = [Text.Encoding]::UTF8
           $ver = '${{ steps.ver.outputs.ver }}'
-          # neuester Commit, dessen Titel genau diese Versionsnummer nennt
+          # Text aus dem Commit mit genau dem Titel "Dock Pilot <Version> – Änderungen" (ab 1.102, Vorgabe vom
+          # 10.12.2026: andere Commits mit der Versionsnummer im Titel, z. B. Nachträge, zählen dafür nicht).
+          # Ältere Versionen ohne solchen Commit: wie bisher der neueste Commit, dessen Titel diese Version nennt.
+          $titel = '^[0-9a-f]+ Dock Pilot ' + [regex]::Escape($ver) + ' [–-] Änderungen\s*$'
           $genau = '^[0-9a-f]+ Dock Pilot ' + [regex]::Escape($ver) + '(?=[ :]|$)'
           $sha = $null
-          $treffer = git log --format='%H %s' | Where-Object { $_ -match $genau } | Select-Object -First 1
+          $treffer = git log --format='%H %s' | Where-Object { $_ -match $titel } | Select-Object -First 1
+          if(-not $treffer) { $treffer = git log --format='%H %s' | Where-Object { $_ -match $genau } | Select-Object -First 1 }
           if($treffer) { $sha = $treffer.Split(' ')[0] }
           # Text des Versions-Commits: Zeilen mit "- " auf Deutsch, danach eine Zeile "English:" und dieselben
           # Punkte auf Englisch. Ohne "English:" gelten alle Punkte als deutsch (Versionen vor der Umstellung).
