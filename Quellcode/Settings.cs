@@ -47,7 +47,7 @@ namespace DockPilot
         {
             get
             {
-                bool german = Ui.Language == UiLanguage.DE;
+                bool german = L.German;
                 string path = Path.Combine(ExeDirectory, german ? ManualGerman : ManualEnglish);
                 if (File.Exists(path)) return path;
                 string other = Path.Combine(ExeDirectory, german ? ManualEnglish : ManualGerman);
@@ -126,7 +126,7 @@ namespace DockPilot
         public bool Locked = false;               // Einträge sperren (kein Verschieben per Maus)
         public bool Animate = true;
         /// <summary>Sprache der Oberfläche (INI „Sprache“: Auto, DE, EN).</summary>
-        public UiLanguage Language = UiLanguage.Auto;
+        public string Language = L.AutoSetting; // „Auto“ oder Code der Sprache (z. B. „de“, „en“)
         public int AnimSpeed = 1;                 // 0 = schnell, 1 = normal, 2 = langsam (Zoom, Ein-/Ausblenden, Hüpfen)
         public bool AlwaysOnTop = true;           // Bildschirmebene: immer im Vordergrund
         public bool RaiseOnHover = true;          // sonst: Maus über dem Dock holt es nach vorne (nach "Einblenden nach")
@@ -298,7 +298,7 @@ namespace DockPilot
             s.Locked = Ini.GetBool(v, "Gesperrt", s.Locked);
             s.Animate = Ini.GetBool(v, "Animation", s.Animate);
             string language;
-            if (v.TryGetValue("Sprache", out language)) s.Language = Ui.ParseLanguage(language);
+            if (v.TryGetValue("Sprache", out language)) s.Language = L.ParseSetting(language);
             s.AnimSpeed = Ini.GetInt(v, "AnimationTempo", s.AnimSpeed, 0, 2);
             s.AlwaysOnTop = Ini.GetBool(v, "ImmerImVordergrund", s.AlwaysOnTop);
             s.RaiseOnHover = Ini.GetBool(v, "MausHoltNachVorne", s.RaiseOnHover);
@@ -417,7 +417,7 @@ namespace DockPilot
             sb.AppendLine("VollbildAusblenden=" + B(HideOnFullscreen));
             sb.AppendLine("Gesperrt=" + B(Locked));
             sb.AppendLine("Animation=" + B(Animate));
-            sb.AppendLine("Sprache=" + Ui.LanguageKey(Language));
+            sb.AppendLine("Sprache=" + L.ParseSetting(Language));
             sb.AppendLine("; 0 = schnell, 1 = normal, 2 = langsam");
             sb.AppendLine("AnimationTempo=" + AnimSpeed);
             sb.AppendLine("; Zusatztasten: 1 = Alt, 2 = Strg, 4 = Umschalt, 8 = Windows (addiert); Taste als virtueller Tastencode, 0 = aus");

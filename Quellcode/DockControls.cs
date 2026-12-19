@@ -160,12 +160,12 @@ namespace DockPilot
 
         public static string Describe(int mods, int key)
         {
-            if (key <= 0) return Ui.Get(TextId.NoShortcut);
+            if (key <= 0) return L.T("Kein Tastenkürzel");
             StringBuilder sb = new StringBuilder();
             if ((mods & ModWin) != 0) sb.Append("Win + ");
-            if ((mods & ModControl) != 0) sb.Append(Ui.Get(TextId.KeyCtrlPlus));
+            if ((mods & ModControl) != 0) sb.Append(L.T("Strg + "));
             if ((mods & ModAlt) != 0) sb.Append("Alt + ");
-            if ((mods & ModShift) != 0) sb.Append(Ui.Get(TextId.KeyShiftPlus));
+            if ((mods & ModShift) != 0) sb.Append(L.T("Umschalt + "));
             sb.Append(KeyNames.Get(key));
             return sb.ToString();
         }
@@ -238,7 +238,7 @@ namespace DockPilot
                 Color border = _capturing ? Theme.Accent : (Focused ? Theme.Blend(p.InputBorder, Theme.Accent, 0.5f) : p.InputBorder);
                 using (Pen pen = new Pen(border, _capturing ? 2f * sc : 1f)) g.DrawPath(pen, path);
             }
-            string text = _capturing ? Ui.Get(TextId.PressKeys) : Describe(_mods, _key);
+            string text = _capturing ? L.T("Tasten drücken …") : Describe(_mods, _key);
             Color tc = !Enabled ? Theme.WithAlpha(p.SubText, 120) : (_capturing ? Theme.Accent : _key > 0 ? p.Text : p.SubText);
             using (Font f = Theme.UiFont(13.5f * sc, _capturing || _key <= 0 ? FontStyle.Regular : FontStyle.Bold))
                 TextRenderer.DrawText(g, text, f, new Rectangle((int)(6 * sc), 0, Width - (int)(12 * sc), Height), tc,
@@ -353,10 +353,10 @@ namespace DockPilot
             if (h == _hover) return;
             _hover = h;
             Invalidate();
-            string tip = h == HitMenu ? Ui.Get(TextId.ToggleNavigation)
-                : h == HitPin ? (_pinned ? Ui.Get(TextId.UnpinNavigation) : Ui.Get(TextId.PinNavigation))
-                : h == HitExtras && !Wide ? Ui.Get(TextId.Extras)
-                : h == HitExit ? (Wide ? Ui.Get(TextId.ExitHint) : Ui.Get(TextId.Exit))
+            string tip = h == HitMenu ? L.T("Navigation aus- bzw. einklappen")
+                : h == HitPin ? (_pinned ? L.T("Navigation lösen (einklappbar)") : L.T("Navigation anpinnen"))
+                : h == HitExtras && !Wide ? L.T("Extras")
+                : h == HitExit ? (Wide ? L.T("Dock Pilot ganz beenden (das X schließt nur dieses Fenster)") : L.T("Beenden"))
                 : h >= 0 && !Wide ? _items[h].Value : null;
             _tip.SetToolTip(this, tip);
         }
@@ -440,9 +440,9 @@ namespace DockPilot
             }
 
             // unten: Extras, darunter Beenden
-            DrawBottom(g, ExtrasRect, GlyphExtras, Ui.Get(TextId.Extras),
+            DrawBottom(g, ExtrasRect, GlyphExtras, L.T("Extras"),
                 _extrasActive ? selFill : _down == HitExtras ? downFill : _hover == HitExtras ? hoverFill : Color.Empty, p.Text);
-            DrawBottom(g, ExitRect, GlyphExit, Ui.Get(TextId.Exit),
+            DrawBottom(g, ExitRect, GlyphExit, L.T("Beenden"),
                 _down == HitExit ? downFill : _hover == HitExit ? hoverFill : Color.Empty, p.Text);
 
             if (_overlay)

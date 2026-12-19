@@ -34,7 +34,7 @@ Programmleiste am Bildschirmrand – ein moderner Nachfolger des bekannten Rocke
 - **RocketDock übernehmen:** Einträge, Trennlinien, Ordnermenüs, eigene Symbole, Größen, Position, automatisches Ausblenden und Tastenkürzel aus der `Settings.ini` von RocketDock
 - **Sicherung:** Einträge, Einstellungen und Symbole in eine Datei sichern und wiederherstellen, z. B. auf einem zweiten PC
 - **Updates:** sieht kurz nach jedem Start (und im laufenden Betrieb alle 6 Stunden) auf GitHub nach einer neuen Version und aktualisiert sich auf Klick selbst – oder ohne Rückfrage, wenn „Automatisch aktualisieren“ eingeschaltet ist (Standard: aus); die Einstellungen bleiben erhalten. Updates sind vom Herausgeber signiert; Dock Pilot installiert nur Pakete mit gültiger Signatur; die Dateien werden in einem Schritt ersetzt, ein unterbrochenes Update lässt sich auf die vorherige Version zurücksetzen
-- **Deutsch und Englisch:** Sprache automatisch nach Windows oder in den Einstellungen wählbar; Anleitung in beiden Sprachen (`Anleitung.txt`, `Manual.txt`)
+- **Deutsch und Englisch:** Sprache automatisch nach Windows oder in den Einstellungen wählbar; Anleitung in beiden Sprachen (`Anleitung.txt`, `Manual.txt`). Weitere Sprachen für die Oberfläche gerne als Beitrag (Issue)
 - **Ohne Installation:** entpacken und starten – die Einstellungen liegen in `%LOCALAPPDATA%\Dock Pilot`
 
 Die ausführliche Anleitung steht in [Anleitung.txt](Anleitung.txt) (Englisch: [Manual.txt](Manual.txt)).

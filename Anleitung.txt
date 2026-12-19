@@ -185,11 +185,13 @@ schaltet einen Schalter um. Längere Seiten blättert man mit dem Mausrad.
   Animationen (aus, schnell, normal, langsam), Tastenkürzel zum Ein- und
   Ausblenden
 - Allgemein, mit vier Karten:
-  Allgemein: Sprache Automatisch (nach der Anzeigesprache von Windows:
-  Deutsch bei deutschem Windows, sonst Englisch), Deutsch oder English. Gilt
-  nach "Speichern" sofort. Die Anleitung öffnet sich auf Deutsch
-  (Anleitung.txt) bzw. auf Englisch (Manual.txt). Das Fehlerprotokoll bleibt
-  deutsch.
+  Allgemein: Sprache Automatisch (nach der Anzeigesprache von Windows; gibt
+  es sie in Dock Pilot nicht, Englisch), Deutsch oder English. Gilt nach
+  "Speichern" sofort. Die Anleitung öffnet sich auf Deutsch (Anleitung.txt)
+  bzw. auf Englisch (Manual.txt). Das Fehlerprotokoll bleibt deutsch.
+  Weitere Sprachen für die Oberfläche sind möglich, wenn jemand eine
+  Übersetzung beisteuert (bitte als Issue auf GitHub melden); fehlende Texte
+  erscheinen dann auf Englisch.
   Start und Hintergrund: mit Windows starten. Dock Pilot startet mit Windows
   immer mit normalen Rechten. Findet es noch die Aufgabe "Dock Pilot" einer
   früheren Version (Start mit Administratorrechten), bietet es an, sie zu

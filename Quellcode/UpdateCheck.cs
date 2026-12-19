@@ -99,10 +99,10 @@ namespace DockPilot
                 if (http != null && http.StatusCode == HttpStatusCode.NotFound) throw new Exception(NoRelease);
                 // kurze Meldung für das Info-Fenster: Vor dem Knopf ist Platz für etwa 29 Zeichen, mit „Details“
                 // dahinter für etwa 20. Der Originaltext steht hinter „Details“.
-                string brief = Ui.Get(TextId.NetUnreachable);
-                if (http != null && (int)http.StatusCode == 403) brief = Ui.Get(TextId.NetTooMany);
-                else if (ex.Status == WebExceptionStatus.NameResolutionFailure || ex.Status == WebExceptionStatus.ConnectFailure) brief = Ui.Get(TextId.NetNoConnection);
-                else if (ex.Status == WebExceptionStatus.Timeout) brief = Ui.Get(TextId.NetNoAnswer);
+                string brief = L.T("Nicht erreichbar.");
+                if (http != null && (int)http.StatusCode == 403) brief = L.T("Zu viele Anfragen.");
+                else if (ex.Status == WebExceptionStatus.NameResolutionFailure || ex.Status == WebExceptionStatus.ConnectFailure) brief = L.T("Keine Verbindung.");
+                else if (ex.Status == WebExceptionStatus.Timeout) brief = L.T("Keine Antwort.");
                 Exception shown = new Exception(brief);
                 shown.Data["Detail"] = ex.Message;
                 throw shown;
@@ -113,13 +113,13 @@ namespace DockPilot
             Dictionary<string, object> obj;
             try { obj = MiniJson.Parse(json) as Dictionary<string, object>; }
             catch { obj = null; }
-            if (obj == null) throw new Exception(Ui.Get(TextId.NetUnreadable));
+            if (obj == null) throw new Exception(L.T("Antwort unlesbar."));
             ReleaseInfo info = new ReleaseInfo();
             info.PageUrl = ReleasesPage;
             string tag = (MiniJson.Text(obj, "tag_name") ?? "").Trim();
             if (tag.StartsWith("v", StringComparison.OrdinalIgnoreCase)) tag = tag.Substring(1);
             Version parsed;
-            if (tag.Length == 0 || !Version.TryParse(tag, out parsed)) throw new Exception(Ui.Get(TextId.NetUnreadable));
+            if (tag.Length == 0 || !Version.TryParse(tag, out parsed)) throw new Exception(L.T("Antwort unlesbar."));
             info.Version = tag;
             string page = MiniJson.Text(obj, "html_url");
             if (page != null && page.StartsWith("https://github.com/" + Repository + "/releases/", StringComparison.OrdinalIgnoreCase))
@@ -155,7 +155,7 @@ namespace DockPilot
             // kann ohne den privaten Schlüssel keine passende Signatur erzeugen.
             if (manifestUrl == null)
             {
-                info.Problem = Ui.Get(TextId.NotSigned);
+                info.Problem = L.T("Nicht signiert.");
                 info.ProblemDetail = "Im Release fehlt die Signatur (" + wantedManifest + "). Dock Pilot installiert nur signierte Updates.";
                 return info;
             }
@@ -163,7 +163,7 @@ namespace DockPilot
             try { manifest = DownloadSmall(manifestUrl, 8192); }
             catch (Exception ex)
             {
-                info.Problem = Ui.Get(TextId.SignatureUnreadable);
+                info.Problem = L.T("Signatur nicht lesbar.");
                 info.ProblemDetail = "Die Signatur konnte nicht geladen werden: " + ex.Message;
                 return info;
             }
@@ -212,39 +212,39 @@ namespace DockPilot
         /// <summary>Stand für das Info-Fenster: Symbol, Überschrift und zweite Zeile (Vorlage: Wake on LAN).</summary>
         public static UpdateStatus Status(Settings s)
         {
-            if (Demo.Active) return new UpdateStatus(UpdateKind.Current, Ui.Get(TextId.UpToDate), Ui.Get(TextId.LastChecked, Ui.Date(DateTime.Today)));
+            if (Demo.Active) return new UpdateStatus(UpdateKind.Current, L.T("Aktuell"), L.F("Zuletzt geprüft {0}", L.Date(DateTime.Today)));
             DateTime last = LastCheck(s);
-            string lastText = last == DateTime.MinValue ? "" : Ui.Get(TextId.LastChecked, Ui.Date(last.ToLocalTime()));
+            string lastText = last == DateTime.MinValue ? "" : L.F("Zuletzt geprüft {0}", L.Date(last.ToLocalTime()));
             if (Available != null)
             {
                 if (_installError != null)
                 {
                     // automatisches Aktualisieren ist gescheitert: Kurzmeldung mit „Details“ statt der letzten Prüfung
-                    UpdateStatus broken = new UpdateStatus(UpdateKind.Available, Ui.Get(TextId.VersionAvailable, AppInfo.ShortVersion(Available.Version)), Ui.Get(TextId.UpdateFailedShort));
+                    UpdateStatus broken = new UpdateStatus(UpdateKind.Available, L.F("Version {0} verfügbar", AppInfo.ShortVersion(Available.Version)), L.T("Update fehlgeschlagen."));
                     broken.More = _installError;
                     return broken;
                 }
                 if (Available.Problem != null)
                 {
                     // neue Version da, aber nicht (gültig) signiert: wird nicht installiert
-                    UpdateStatus unsigned = new UpdateStatus(UpdateKind.Available, Ui.Get(TextId.VersionAvailable, AppInfo.ShortVersion(Available.Version)), Available.Problem);
+                    UpdateStatus unsigned = new UpdateStatus(UpdateKind.Available, L.F("Version {0} verfügbar", AppInfo.ShortVersion(Available.Version)), Available.Problem);
                     unsigned.More = Available.ProblemDetail;
                     return unsigned;
                 }
                 if (string.IsNullOrEmpty(Available.ZipUrl))
-                    return new UpdateStatus(UpdateKind.Available, Ui.Get(TextId.VersionAvailable, AppInfo.ShortVersion(Available.Version)), Ui.Get(TextId.NoZipShort)); // Knopf: Release-Seite
-                return new UpdateStatus(UpdateKind.Available, Ui.Get(TextId.VersionAvailable, AppInfo.ShortVersion(Available.Version)), lastText);
+                    return new UpdateStatus(UpdateKind.Available, L.F("Version {0} verfügbar", AppInfo.ShortVersion(Available.Version)), L.T("Keine passende ZIP-Datei.")); // Knopf: Release-Seite
+                return new UpdateStatus(UpdateKind.Available, L.F("Version {0} verfügbar", AppInfo.ShortVersion(Available.Version)), lastText);
             }
             // noch nichts Fertiges veröffentlicht: neutral melden, das ist kein Fehler
-            if (_error == NoRelease) return new UpdateStatus(UpdateKind.Unknown, Ui.Get(TextId.OnlyPreviews), Ui.Get(TextId.NoFinalVersion)); // beide Zeilen kurz: wenig Platz
+            if (_error == NoRelease) return new UpdateStatus(UpdateKind.Unknown, L.T("Nur Vorabversionen"), L.T("Noch keine fertige Version.")); // beide Zeilen kurz: wenig Platz
             if (_error != null)
             {
-                UpdateStatus failed = new UpdateStatus(UpdateKind.Failed, Ui.Get(TextId.CheckNotPossible), _error);
+                UpdateStatus failed = new UpdateStatus(UpdateKind.Failed, L.T("Prüfung nicht möglich"), _error);
                 failed.More = _errorMore;
                 return failed;
             }
-            if (last == DateTime.MinValue) return new UpdateStatus(UpdateKind.Unknown, Ui.Get(TextId.NotCheckedYet), "");
-            return new UpdateStatus(UpdateKind.Current, Ui.Get(TextId.UpToDate), lastText);
+            if (last == DateTime.MinValue) return new UpdateStatus(UpdateKind.Unknown, L.T("Noch nicht geprüft"), "");
+            return new UpdateStatus(UpdateKind.Current, L.T("Aktuell"), lastText);
         }
 
         /// <summary>Name des ZIP im Release (wie ihn der Workflow anlegt).</summary>
@@ -260,7 +260,7 @@ namespace DockPilot
         }
 
         /// <summary>Kein passendes ZIP im Release: dann nur die Release-Seite.</summary>
-        private static string NoZip { get { return Ui.Get(TextId.NoZip); } }
+        private static string NoZip { get { return L.T("Im Release ist keine passende ZIP-Datei angehängt."); } }
 
         // ------------------------------------------------------------------ Signatur
 
@@ -280,7 +280,7 @@ namespace DockPilot
         {
             sha = null;
             detail = null;
-            string Invalid = Ui.Get(TextId.SignatureInvalid);
+            string Invalid = L.T("Signatur ungültig.");
             byte[] marker = Encoding.ASCII.GetBytes("\nSignatur=");
             int at = IndexOf(data, marker);
             if (at < 0) { detail = "Im Manifest fehlt die Zeile „Signatur=“."; return Invalid; }
@@ -368,7 +368,7 @@ namespace DockPilot
                 while ((n = stream.Read(buffer, 0, buffer.Length)) > 0)
                 {
                     ms.Write(buffer, 0, n);
-                    if (ms.Length > max) throw new Exception(Ui.Get(TextId.NetTooLarge));
+                    if (ms.Length > max) throw new Exception(L.T("Antwort zu groß."));
                 }
                 return ms.ToArray();
             }
@@ -386,7 +386,7 @@ namespace DockPilot
             {
                 using (HttpWebResponse response = (HttpWebResponse)request.GetResponse())
                 {
-                    if (response.ContentLength > max) throw new Exception(Ui.Get(TextId.UpdateLargerThanExpected));
+                    if (response.ContentLength > max) throw new Exception(L.T("Das Update ist größer als erwartet."));
                     using (Stream stream = response.GetResponseStream())
                     using (FileStream fs = new FileStream(file, FileMode.CreateNew, FileAccess.Write))
                     {
@@ -396,7 +396,7 @@ namespace DockPilot
                         while ((n = stream.Read(buffer, 0, buffer.Length)) > 0)
                         {
                             total += n;
-                            if (total > max) throw new Exception(Ui.Get(TextId.UpdateLargerThanExpected));
+                            if (total > max) throw new Exception(L.T("Das Update ist größer als erwartet."));
                             fs.Write(buffer, 0, n);
                         }
                     }
@@ -425,7 +425,7 @@ namespace DockPilot
                 while ((n = stream.Read(buffer, 0, buffer.Length)) > 0)
                 {
                     ms.Write(buffer, 0, n);
-                    if (ms.Length > max) throw new Exception(Ui.Get(TextId.FileTooLarge));
+                    if (ms.Length > max) throw new Exception(L.T("Die Datei ist zu groß."));
                 }
                 return ms.ToArray();
             }
@@ -507,7 +507,7 @@ namespace DockPilot
         public static string InstallBlocker()
         {
             if (InProjectFolder)
-                return Ui.Get(TextId.NoUpdateInProjectFolder);
+                return L.T("Im Projektordner (mit Erstellen.bat) wird nicht automatisch aktualisiert – dort entsteht die EXE beim Erstellen.");
             // mit Administratorrechten nur aktualisieren, wenn es auf diesem System keine normalen Rechte gibt (dann über
             // den geschützten Arbeitsordner unter ProgramData); sonst mit normalen Rechten neu starten (RestartUnelevated)
             if (Autostart.IsElevated && !AlwaysElevated) return ShellIsOtherUser ? OtherUserText : ElevatedText;
@@ -515,9 +515,9 @@ namespace DockPilot
             return null;
         }
 
-        private static string ElevatedText { get { return Ui.Get(TextId.ElevatedText); } }
+        private static string ElevatedText { get { return L.T("Dock Pilot läuft gerade mit Administratorrechten. Bitte Dock Pilot normal starten und dann aktualisieren."); } }
 
-        private static string OtherUserText { get { return Ui.Get(TextId.OtherUserText); } }
+        private static string OtherUserText { get { return L.T("Dock Pilot läuft mit den Administratorrechten eines anderen Benutzerkontos als die Windows-Oberfläche. Bitte Dock Pilot in diesem Benutzerkonto normal starten und dann aktualisieren."); } }
 
         /// <summary>
         /// Steht dem Update nur im Weg, dass Dock Pilot mit Administratorrechten läuft? Dann startet es sich mit normalen
@@ -1181,7 +1181,7 @@ namespace DockPilot
         }
 
         private static int _busy;
-        private static string Running { get { return Ui.Get(TextId.UpdateRunning); } }
+        private static string Running { get { return L.T("Ein Update läuft bereits."); } }
 
         /// <summary>
         /// Name der Sperre, die Update- und Reparatur-Skript bis zum Ende des Dateiaustauschs bzw. der Rücksicherung
@@ -1243,20 +1243,20 @@ namespace DockPilot
             long limit = MaxZip;
             if (release.ZipSize > 0)
             {
-                if (release.ZipSize > MaxZip) throw new Exception(Ui.Get(TextId.UpdateTooLarge));
+                if (release.ZipSize > MaxZip) throw new Exception(L.T("Das Update ist ungewöhnlich groß und wird nicht geladen."));
                 limit = release.ZipSize;
             }
             DownloadLimited(release.ZipUrl, zip, limit);
             if (release.ZipSize > 0 && new FileInfo(zip).Length != release.ZipSize)
             {
                 try { File.Delete(zip); } catch { }
-                throw new Exception(Ui.Get(TextId.DownloadIncomplete));
+                throw new Exception(L.T("Download unvollständig."));
             }
             string hash = Sha256Of(zip);
             if (!string.Equals(hash, release.Sha256, StringComparison.OrdinalIgnoreCase))
             {
                 try { File.Delete(zip); } catch { }
-                Exception bad = new Exception(Ui.Get(TextId.DownloadDamaged));
+                Exception bad = new Exception(L.T("Download beschädigt."));
                 bad.Data["Detail"] = "Die Prüfsumme (SHA-256) der heruntergeladenen Datei stimmt nicht mit dem signierten Manifest überein.\n" +
                                      "Erwartet: " + release.Sha256 + "\nErhalten: " + hash;
                 throw bad;
@@ -1264,7 +1264,7 @@ namespace DockPilot
             // Ab hier wird Dock Pilot gleich beendet: keine neue Arbeit mehr beginnen (Work) und laufende abwarten,
             // bevor das Update-Skript startet (höchstens 2 Minuten; sonst Abbruch ohne Änderung, Sperre wieder offen)
             if (!Work.Close(120000))
-                throw new Exception(Ui.Get(TextId.BusyTryLater));
+                throw new Exception(L.T("Dock Pilot ist gerade beschäftigt. Bitte das Update später noch einmal starten."));
             string logFile = LogFor(attemptId);
             string exe = Application.ExecutablePath;
             // Ohne normale Rechte (AlwaysElevated) läuft Dock Pilot schon erhöht: dann immer der geschützte Weg, auch wenn
@@ -1322,7 +1322,7 @@ namespace DockPilot
             }
             // Programmordner ohne Schreibrechte (z. B. unter Programme): Skript mit Administratorrechten starten.
             // Zuerst den Neustarthelfer (normale Rechte) – scheitert sein Start, wird nichts Erhöhtes gestartet.
-            StartElevated(start, pid, attempt, exe, work, attemptId, Ui.Get(TextId.UpdateWord), logFile, tray);
+            StartElevated(start, pid, attempt, exe, work, attemptId, L.T("Update"), logFile, tray);
         }
 
         /// <summary>
@@ -1338,7 +1338,7 @@ namespace DockPilot
             string startFile = StartFileFor(attemptId), readyFile = ReadyFileFor(attemptId);
             string releaseFile = ReleaseFileFor(attemptId), ackFile = AckFileFor(attemptId);
             foreach (string f in new string[] { startFile, readyFile, releaseFile, ackFile }) try { File.Delete(f); } catch { }
-            string failed = Ui.Get(TextId.NotStartedRestart, what);
+            string failed = L.F("{0} nicht gestartet: Der Neustart konnte nicht vorbereitet werden. Es wurde nichts verändert.", what);
             Process helper = StartRestartHelper(pid, attempt, exe, work, attemptId, startFile, readyFile, ackFile, helperLog, tray);
             DateTime until = DateTime.UtcNow.AddSeconds(20);
             while (!File.Exists(readyFile))
@@ -1358,7 +1358,7 @@ namespace DockPilot
             catch (System.ComponentModel.Win32Exception ex)
             {
                 WriteStartFile(startFile, "ABBRUCH");
-                if (ex.NativeErrorCode == 1223) throw new Exception(Ui.Get(TextId.CancelledNoAdmin, what));
+                if (ex.NativeErrorCode == 1223) throw new Exception(L.F("{0} abgebrochen (Administratorrechte nicht erteilt).", what));
                 throw;
             }
             catch { WriteStartFile(startFile, "ABBRUCH"); throw; }
@@ -1429,7 +1429,7 @@ namespace DockPilot
         private const string PendingMarker = "Wiederherstellung-offen";
 
         /// <summary>Kurzmeldung für Anwender: Ein Update wurde nicht abgeschlossen (Technisches steht im Fehlerprotokoll).</summary>
-        private static string PendingText { get { return Ui.Get(TextId.PendingText); } }
+        private static string PendingText { get { return L.T("Das letzte Update wurde nicht abgeschlossen."); } }
 
         /// <summary>
         /// Arbeitsordner eines nicht abgeschlossenen Updates für dieses Installationsziel (null = keiner). Nur lesend:
@@ -1696,7 +1696,7 @@ namespace DockPilot
             // Systemen ohne normale Rechte; dort nur geschützte Arbeitsordner unter ProgramData (Repair prüft das)
             if (Autostart.IsElevated && !AlwaysElevated)
             {
-                MessageBox.Show(owner, Ui.Get(TextId.ElevatedText),
+                MessageBox.Show(owner, L.T("Dock Pilot läuft gerade mit Administratorrechten. Bitte Dock Pilot normal starten und dann aktualisieren."),
                     "Update", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return false;
             }
@@ -1712,13 +1712,13 @@ namespace DockPilot
             if (ElevatedWithoutHash(dir))
             {
                 Log.Write("Update", "Wiederherstellung mit Administratorrechten abgelehnt: Sicherungen ohne Prüfsumme (Format 1.69/1.70).");
-                if (MessageBox.Show(owner, WithoutHashText + Ui.Get(TextId.AskOpenDownloadPage),
+                if (MessageBox.Show(owner, WithoutHashText + L.T("\n\nDownload-Seite jetzt öffnen?"),
                     "Update", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
                     try { Process.Start(new ProcessStartInfo(ReleasesPage) { UseShellExecute = true }); } catch { }
                 return false;
             }
             if (MessageBox.Show(owner,
-                PendingText + "\n\n" + Ui.Get(TextId.AskRestoreNow),
+                PendingText + "\n\n" + L.T("Dock Pilot stellt jetzt die vorherige Version wieder her und startet danach neu.\n\nJetzt wiederherstellen?"),
                 "Update", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return false;
             try { Repair(dir, tray); return true; }
             catch (Exception ex)
@@ -1745,7 +1745,7 @@ namespace DockPilot
             return false;
         }
 
-        private static string WithoutHashText { get { return Ui.Get(TextId.WithoutHashText); } }
+        private static string WithoutHashText { get { return L.T("Das nicht abgeschlossene Update stammt aus einer älteren Version, deren Sicherungen keine Prüfsumme haben. Mit Administratorrechten wird daraus nichts zurückgesetzt.\n\nBitte Dock Pilot neu herunterladen (signiertes Paket von GitHub) und die Programmdatei ersetzen."); } }
 
         /// <summary>Kleine Steuerdatei aus dem Temp-Ordner lesen: einmal öffnen, höchstens 257 Bytes, mehr = ungültig (null).</summary>
         private static string ReadSmall(string file)
@@ -1762,19 +1762,19 @@ namespace DockPilot
 
         private static void Repair(string dir, bool tray)
         {
-            if (InProjectFolder) throw new Exception(Ui.Get(TextId.NoRestoreInProjectFolder));
+            if (InProjectFolder) throw new Exception(L.T("Im Projektordner wird nichts zurückgesetzt."));
             string data = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
             bool protectedDir = string.Equals(Path.GetDirectoryName(dir), data, StringComparison.OrdinalIgnoreCase);
             if (Autostart.IsElevated && !(AlwaysElevated && protectedDir))
                 throw new Exception(AlwaysElevated
-                    ? Ui.Get(TextId.CannotRestorePrevious)
-                    : Ui.Get(TextId.RunningElevatedShort));
+                    ? L.T("Die vorherige Version lässt sich nicht automatisch wiederherstellen. Bitte Dock Pilot neu herunterladen.")
+                    : L.T("Dock Pilot läuft gerade mit Administratorrechten."));
             string exe = Application.ExecutablePath;
             bool writable = CanWrite(Path.GetDirectoryName(exe));
             // Sicherungen aus dem Temp-Ordner nie mit Administratorrechten zurückkopieren (jedes Programm des Benutzers
             // könnte sie verändert haben); dort hat das Update ohne Adminrechte gearbeitet, also reichen sie auch jetzt.
             if (!protectedDir && !writable)
-                throw new Exception(Ui.Get(TextId.CannotRestorePrevious));
+                throw new Exception(L.T("Die vorherige Version lässt sich nicht automatisch wiederherstellen. Bitte Dock Pilot neu herunterladen."));
             bool elevated = protectedDir;
             if (elevated && ElevatedWithoutHash(dir)) throw new Exception(WithoutHashText);
             string attemptId = Guid.NewGuid().ToString("N");
@@ -1815,7 +1815,7 @@ namespace DockPilot
                 return;
             }
             // Neustart mit normalen Rechten über den Neustarthelfer (liest das Ergebnis aus dem geschützten Ordner)
-            StartElevated(start, pid, "", exe, dir, attemptId, Ui.Get(TextId.RestoreWord), LogFor(attemptId), tray);
+            StartElevated(start, pid, "", exe, dir, attemptId, L.T("Wiederherstellung"), LogFor(attemptId), tray);
         }
 
         /// <summary>
@@ -1863,10 +1863,10 @@ namespace DockPilot
             string system = Environment.GetFolderPath(Environment.SpecialFolder.System);
             string ps = Path.Combine(system, @"WindowsPowerShell\v1.0\powershell.exe");
             // nur der feste Systempfad, kein Suchen über PATH oder den aktuellen Ordner
-            if (!File.Exists(ps)) throw new Exception(Ui.Get(TextId.PowerShellMissing));
+            if (!File.Exists(ps)) throw new Exception(L.T("Windows PowerShell wurde nicht gefunden."));
             string arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand " +
                                Convert.ToBase64String(Encoding.Unicode.GetBytes(Compact(script)));
-            if (arguments.Length > 32000) throw new Exception(Ui.Get(TextId.ScriptTooLong));
+            if (arguments.Length > 32000) throw new Exception(L.T("Das Update-Skript ist zu lang."));
             ProcessStartInfo start = new ProcessStartInfo(ps, arguments);
             start.UseShellExecute = true;
             start.WindowStyle = ProcessWindowStyle.Hidden;
@@ -1896,7 +1896,7 @@ namespace DockPilot
                 sb.Append(c);
                 // PowerShell nimmt auch typografische einfache Anführungszeichen als Begrenzer: verdoppeln
                 if (c == '\'' || c == '\u2018' || c == '\u2019' || c == '\u201A' || c == '\u201B') sb.Append(c);
-                if (c == '\n' || c == '\r') throw new Exception(Ui.Get(TextId.InvalidUpdatePath));
+                if (c == '\n' || c == '\r') throw new Exception(L.T("Ungültiger Pfad für das Update."));
             }
             sb.Append("'\n");
         }
@@ -1925,7 +1925,7 @@ namespace DockPilot
             {
                 // nicht mit Administratorrechten aktualisieren, sondern mit normalen Rechten neu starten und dort installieren
                 if (MessageBox.Show(owner,
-                    Ui.Get(TextId.AskRestartUnelevated, AppInfo.ShortVersion(release.Version)),
+                    L.F("Dock Pilot läuft gerade mit Administratorrechten. Für das Update startet Dock Pilot mit normalen Rechten neu und installiert dann Version {0}.\nDie Einstellungen bleiben erhalten.\n\nJetzt aktualisieren?", AppInfo.ShortVersion(release.Version)),
                     "Update", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
                 if (RestartUnelevated(owner == null, release))
                 {
@@ -1938,16 +1938,16 @@ namespace DockPilot
             {
                 string why = blocker;
                 if (why == null && release.Problem != null)
-                    why = Ui.Get(TextId.UpdateNotInstalledBecause, release.Problem) + "\n\n" +
-                          Ui.Get(TextId.SignedOnlyHint);
+                    why = L.F("Dock Pilot installiert dieses Update nicht: {0}", release.Problem) + "\n\n" +
+                          L.T("Dock Pilot installiert nur Updates mit gültiger Signatur des Herausgebers. Technische Einzelheiten stehen im Info-Fenster unter „Details“.");
                 if (MessageBox.Show(owner,
-                    (why ?? NoZip) + Ui.Get(TextId.AskOpenReleasePage),
+                    (why ?? NoZip) + L.T("\n\nRelease-Seite auf GitHub öffnen?"),
                     "Update", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
                     OpenPage();
                 return;
             }
             if (MessageBox.Show(owner,
-                Ui.Get(TextId.AskUpdateNow, AppInfo.ShortVersion(release.Version)),
+                L.F("Dock Pilot wird beendet, auf Version {0} aktualisiert und neu gestartet.\nDie Einstellungen bleiben erhalten.\n\nJetzt aktualisieren?", AppInfo.ShortVersion(release.Version)),
                 "Update", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
 
             bool tray = owner == null; // ohne sichtbares Einstellungsfenster: nach dem Update nur im Infobereich

@@ -38,12 +38,12 @@ namespace DockPilot
             title.Location = new Point(S(80) + indent, S(18));
             Controls.Add(title);
 
-            Label subtitle = MakeLabel(Ui.Get(TextId.AppDescription), 13.5f, true);
+            Label subtitle = MakeLabel(L.T("Programmleiste am Bildschirmrand – Programme, Ordner und Menüs mit einem Klick"), 13.5f, true);
             subtitle.Location = new Point(S(82), S(48));
             Controls.Add(subtitle);
 
             VersionPill version = new VersionPill();
-            version.Text = Ui.Get(TextId.VersionX, AppInfo.DisplayVersion);
+            version.Text = L.F("Version {0}", AppInfo.DisplayVersion);
             int vw;
             using (Font vf = Theme.UiFont(10.5f * _sc, FontStyle.Regular))
                 vw = TextRenderer.MeasureText(version.Text, vf, Size.Empty, np).Width + S(16);
@@ -61,7 +61,7 @@ namespace DockPilot
                 Updater.InstallInteractive(this, this, delegate (bool busy)
                 {
                     _bar.Install.Enabled = _bar.Page.Enabled = _bar.Later.Enabled = !busy;
-                    if (busy) _bar.Text = Ui.Get(TextId.LoadingVersion, AppInfo.ShortVersion(Updater.Available.Version));
+                    if (busy) _bar.Text = L.F("Lade Version {0} …", AppInfo.ShortVersion(Updater.Available.Version));
                     else ShowUpdateBar(true);
                     _bar.Invalidate();
                 });
@@ -94,15 +94,15 @@ namespace DockPilot
             PageHost general = PageAllgemein(contentX, top, colW, pageH);
 
             _pages = new PageHost[] { pos, docks, icons, zoomCard, effects, label, menus, behave, general };
-            _nav.Add('\uE7F4', Ui.Get(TextId.PagePosition));
-            _nav.Add('\uE71D', Ui.Get(TextId.PageMoreDocks));
-            _nav.Add('\uE8A9', Ui.Get(TextId.PageIcons));
-            _nav.Add('\uE8A3', Ui.Get(TextId.PageZoom));
-            _nav.Add('\uE771', Ui.Get(TextId.PageEffects));
-            _nav.Add('\uE8D2', Ui.Get(TextId.PageLabels));
-            _nav.Add('\uE8B7', Ui.Get(TextId.PageFolderMenus));
-            _nav.Add('\uE713', Ui.Get(TextId.PageBehavior));
-            _nav.Add('\uE80F', Ui.Get(TextId.PageGeneral));
+            _nav.Add('\uE7F4', L.T("Position"));
+            _nav.Add('\uE71D', L.T("Weitere Docks"));
+            _nav.Add('\uE8A9', L.T("Symbole"));
+            _nav.Add('\uE8A3', L.T("Zoom"));
+            _nav.Add('\uE771', L.T("Effekte"));
+            _nav.Add('\uE8D2', L.T("Beschriftung"));
+            _nav.Add('\uE8B7', L.T("Ordnermenüs"));
+            _nav.Add('\uE713', L.T("Verhalten"));
+            _nav.Add('\uE80F', L.T("Allgemein"));
             _nav.SelectedChanged += delegate { ShowPage(_nav.SelectedIndex); CloseNav(); };
             _nav.MenuClicked += delegate
             {
@@ -138,8 +138,8 @@ namespace DockPilot
             // --- Schaltflächen
             int by = top + pageH + S(24);
             int right = contentX + colW;
-            _btnCancel = MakeButton(Ui.Get(TextId.Cancel), false, new Rectangle(right - S(120) - S(10) - S(120), by, S(120), S(34)));
-            _btnSave = MakeButton(Ui.Get(TextId.Save), true, new Rectangle(right - S(120), by, S(120), S(34)));
+            _btnCancel = MakeButton(L.T("Abbrechen"), false, new Rectangle(right - S(120) - S(10) - S(120), by, S(120), S(34)));
+            _btnSave = MakeButton(L.T("Speichern"), true, new Rectangle(right - S(120), by, S(120), S(34)));
             _error = MakeLabel("", 12.5f, false);
             _error.AutoSize = false;
             _error.AutoEllipsis = true;
@@ -171,24 +171,24 @@ namespace DockPilot
         private PageHost PagePosition(int contentX, int top, int colW, int pageH)
         {
             PageHost page = NewPage(contentX, top, colW, pageH);
-            Card pos = AddCard(page, Ui.Get(TextId.PagePosition), 6);
+            Card pos = AddCard(page, L.T("Position"), 6);
             _monitor = MakeChoice(S(176));
             _monitor.Choices = MonitorNames();
-            AddRow(pos, Ui.Get(TextId.Screen), Ui.Get(TextId.InfoScreen), _monitor, Row(0));
+            AddRow(pos, L.T("Bildschirm"), L.T("Bildschirm, an dem das Dock steht"), _monitor, Row(0));
             _edge = MakeChoice(S(132));
-            _edge.Choices = new[] { Ui.Get(TextId.EdgeTop), Ui.Get(TextId.EdgeBottom), Ui.Get(TextId.EdgeLeft), Ui.Get(TextId.EdgeRight) };
-            AddRow(pos, Ui.Get(TextId.ScreenEdge), Ui.Get(TextId.InfoScreenEdge), _edge, Row(1));
+            _edge.Choices = new[] { L.T("Oben"), L.T("Unten"), L.T("Links"), L.T("Rechts") };
+            AddRow(pos, L.T("Bildschirmrand"), L.T("Rand, an dem das Dock anliegt"), _edge, Row(1));
             _edgeDist = MakeStepper(0, 400, "px");
-            AddRow(pos, Ui.Get(TextId.EdgeDistance), Ui.Get(TextId.InfoEdgeDistance), _edgeDist, Row(2));
+            AddRow(pos, L.T("Abstand zum Rand"), L.T("Abstand der Leiste zum Bildschirmrand"), _edgeDist, Row(2));
             _offset = MakeStepper(-100, 100, "%");
-            Label offLabel = AddRow(pos, Ui.Get(TextId.Centering), Ui.Get(TextId.InfoCentering), _offset, Row(3));
-            _tip.SetToolTip(offLabel, Ui.Get(TextId.TipCentering));
+            Label offLabel = AddRow(pos, L.T("Zentrierung"), L.T("Lage entlang des Rands, 0 % = Mitte"), _offset, Row(3));
+            _tip.SetToolTip(offLabel, L.T("Lage des Docks am Bildschirmrand: -100 % ganz links bzw. oben,\n0 % Mitte, 100 % ganz rechts bzw. unten."));
             _onTop = MakeToggle();
-            Label topLabel = AddRow(pos, Ui.Get(TextId.AlwaysOnTop), Ui.Get(TextId.InfoAlwaysOnTop), _onTop, Row(4));
-            _tip.SetToolTip(topLabel, Ui.Get(TextId.TipAlwaysOnTop));
+            Label topLabel = AddRow(pos, L.T("Immer im Vordergrund"), L.T("Fenster können das Dock nicht überdecken"), _onTop, Row(4));
+            _tip.SetToolTip(topLabel, L.T("Aus: Fenster dürfen das Dock überdecken."));
             _raise = MakeToggle();
-            Label raiseLabel = AddRow(pos, Ui.Get(TextId.MouseRaises), Ui.Get(TextId.InfoMouseRaises), _raise, Row(5));
-            _tip.SetToolTip(raiseLabel, Ui.Get(TextId.TipMouseRaises));
+            Label raiseLabel = AddRow(pos, L.T("Maus holt Dock nach vorne"), L.T("Das Dock kommt nach vorne, wenn die Maus verweilt"), _raise, Row(5));
+            _tip.SetToolTip(raiseLabel, L.T("Nur wenn „Immer im Vordergrund“ aus ist: Bleibt die Maus über dem Dock\nbzw. am Bildschirmrand davor, kommt es nach „Einblenden nach“ nach vorne."));
             return page;
         }
 
@@ -196,12 +196,12 @@ namespace DockPilot
         private PageHost PageDocks(int contentX, int top, int colW, int pageH)
         {
             PageHost page = NewPage(contentX, top, colW, pageH);
-            Card docks = AddCard(page, Ui.Get(TextId.PageMoreDocks), 8);
+            Card docks = AddCard(page, L.T("Weitere Docks"), 8);
             _dockPick = MakeChoice(S(132));
             _dockPick.Choices = new[] { "Dock 2", "Dock 3" };
             _dockPick.SelectedIndex = 0;
-            Label pickLabel = AddRow(docks, Ui.Get(TextId.DockLabel), Ui.Get(TextId.InfoDockPick), _dockPick, Row(0));
-            _tip.SetToolTip(pickLabel, Ui.Get(TextId.TipMoreDocks));
+            Label pickLabel = AddRow(docks, L.T("Dock"), L.T("Welches weitere Dock hier eingestellt wird"), _dockPick, Row(0));
+            _tip.SetToolTip(pickLabel, L.T("Neben dem ersten Dock gibt es bis zu zwei weitere – z. B. für einen anderen Bildschirm.\nJedes hat eigene Einträge, eine eigene Position und Symbolgröße.\nEffekte, Beschriftung und Verhalten gelten für alle Docks gemeinsam."));
             _dockPick.SelectionChanged += delegate
             {
                 if (_extraLoading || _dockPick.SelectedIndex == _extraShown) return;
@@ -209,8 +209,8 @@ namespace DockPilot
                 ShowExtra(_dockPick.SelectedIndex);
             };
             _xEnabled = MakeToggle();
-            Label onLabel = AddRow(docks, Ui.Get(TextId.ShowThisDock), Ui.Get(TextId.InfoShowThisDock), _xEnabled, Row(1));
-            _tip.SetToolTip(onLabel, Ui.Get(TextId.TipShowThisDock));
+            Label onLabel = AddRow(docks, L.T("Dieses Dock anzeigen"), L.T("Aus blendet das Dock aus, die Einträge bleiben"), _xEnabled, Row(1));
+            _tip.SetToolTip(onLabel, L.T("Aus: Das Dock ist ausgeblendet, seine Einträge bleiben erhalten."));
             _xEnabled.CheckedChanged += delegate
             {
                 // Läge das neue Dock genau auf einem anderen (gleicher Bildschirm, gleicher Rand), sähe man es nicht:
@@ -220,20 +220,20 @@ namespace DockPilot
             };
             _xMonitor = MakeChoice(S(176));
             _xMonitor.Choices = MonitorNames();
-            AddRow(docks, Ui.Get(TextId.Screen), Ui.Get(TextId.InfoScreen), _xMonitor, Row(2));
+            AddRow(docks, L.T("Bildschirm"), L.T("Bildschirm, an dem das Dock steht"), _xMonitor, Row(2));
             _xEdge = MakeChoice(S(132));
-            _xEdge.Choices = new[] { Ui.Get(TextId.EdgeTop), Ui.Get(TextId.EdgeBottom), Ui.Get(TextId.EdgeLeft), Ui.Get(TextId.EdgeRight) };
-            AddRow(docks, Ui.Get(TextId.ScreenEdge), Ui.Get(TextId.InfoScreenEdge), _xEdge, Row(3));
+            _xEdge.Choices = new[] { L.T("Oben"), L.T("Unten"), L.T("Links"), L.T("Rechts") };
+            AddRow(docks, L.T("Bildschirmrand"), L.T("Rand, an dem das Dock anliegt"), _xEdge, Row(3));
             _xDist = MakeStepper(0, 400, "px");
-            AddRow(docks, Ui.Get(TextId.EdgeDistance), Ui.Get(TextId.InfoEdgeDistance), _xDist, Row(4));
+            AddRow(docks, L.T("Abstand zum Rand"), L.T("Abstand der Leiste zum Bildschirmrand"), _xDist, Row(4));
             _xOffset = MakeStepper(-100, 100, "%");
-            Label offLabel = AddRow(docks, Ui.Get(TextId.Centering), Ui.Get(TextId.InfoCentering), _xOffset, Row(5));
-            _tip.SetToolTip(offLabel, Ui.Get(TextId.TipCentering));
+            Label offLabel = AddRow(docks, L.T("Zentrierung"), L.T("Lage entlang des Rands, 0 % = Mitte"), _xOffset, Row(5));
+            _tip.SetToolTip(offLabel, L.T("Lage des Docks am Bildschirmrand: -100 % ganz links bzw. oben,\n0 % Mitte, 100 % ganz rechts bzw. unten."));
             _xIcon = MakeStepper(16, 128, "px");
-            AddRow(docks, Ui.Get(TextId.IconSize), Ui.Get(TextId.InfoXIconSize), _xIcon, Row(6));
+            AddRow(docks, L.T("Symbolgröße"), L.T("Größe der Symbole in diesem Dock"), _xIcon, Row(6));
             _xZoom = MakeStepper(16, 256, "px");
-            Label zoomLabel = AddRow(docks, Ui.Get(TextId.ZoomSize), Ui.Get(TextId.InfoZoomSize), _xZoom, Row(7));
-            _tip.SetToolTip(zoomLabel, Ui.Get(TextId.TipZoomSizeX));
+            Label zoomLabel = AddRow(docks, L.T("Größe unter der Maus"), L.T("Größe des Symbols direkt unter der Maus"), _xZoom, Row(7));
+            _tip.SetToolTip(zoomLabel, L.T("Gilt bei den Zoom-Effekten Automatisch, Blase und Lupe."));
             _xIcon.ValueChanged += delegate { if (!_extraLoading && _xZoom.Value < _xIcon.Value) _xZoom.Value = _xIcon.Value; };
             _xZoom.ValueChanged += delegate { if (!_extraLoading && _xZoom.Value < _xIcon.Value) _xIcon.Value = _xZoom.Value; };
             return page;
@@ -243,38 +243,38 @@ namespace DockPilot
         private PageHost PageSymbole(int contentX, int top, int colW, int pageH)
         {
             PageHost page = NewPage(contentX, top, colW, pageH);
-            Card icons = AddCard(page, Ui.Get(TextId.PageIcons), 10);
+            Card icons = AddCard(page, L.T("Symbole"), 10);
             _iconSize = MakeStepper(16, 128, "px");
-            AddRow(icons, Ui.Get(TextId.IconSize), Ui.Get(TextId.InfoIconSize), _iconSize, Row(0));
+            AddRow(icons, L.T("Symbolgröße"), L.T("Größe der Symbole ohne Zoom"), _iconSize, Row(0));
             _spacing = MakeStepper(0, 30, "px");
-            Label spLabel = AddRow(icons, Ui.Get(TextId.IconSpacing), Ui.Get(TextId.InfoIconSpacing), _spacing, Row(1));
-            _tip.SetToolTip(spLabel, Ui.Get(TextId.TipIconSpacing));
+            Label spLabel = AddRow(icons, L.T("Abstand zwischen Symbolen"), L.T("Platz zwischen zwei Symbolen"), _spacing, Row(1));
+            _tip.SetToolTip(spLabel, L.T("Passen nicht alle Einträge auf den Bildschirm, verkleinert Dock Pilot die Symbole.\nEin kleiner Abstand lässt mehr Platz für die Symbole."));
             _running = MakeToggle();
-            AddRow(icons, Ui.Get(TextId.MarkRunning), Ui.Get(TextId.InfoMarkRunning), _running, Row(2));
+            AddRow(icons, L.T("Laufende Programme markieren"), L.T("Programme, die gerade laufen, kennzeichnen"), _running, Row(2));
             _unpinned = MakeToggle();
-            Label upLabel = AddRow(icons, Ui.Get(TextId.ShowUnpinned), Ui.Get(TextId.InfoShowUnpinned), _unpinned, Row(3));
-            _tip.SetToolTip(upLabel, Ui.Get(TextId.TipShowUnpinned));
+            Label upLabel = AddRow(icons, L.T("Laufende ohne Eintrag anzeigen"), L.T("Laufende Programme ohne Eintrag am Ende zeigen"), _unpinned, Row(3));
+            _tip.SetToolTip(upLabel, L.T("Wie in der Taskleiste: Laufende Programme, die keinen Eintrag im Dock haben,\nerscheinen vorübergehend am Ende. Rechtsklick > „Im Dock behalten“ macht daraus einen festen Eintrag."));
             _preview = MakeToggle();
-            Label pvLabel = AddRow(icons, Ui.Get(TextId.WindowPreview), Ui.Get(TextId.InfoWindowPreview), _preview, Row(4));
-            _tip.SetToolTip(pvLabel, Ui.Get(TextId.TipWindowPreview));
+            Label pvLabel = AddRow(icons, L.T("Fenstervorschau"), L.T("Vorschaubilder der Fenster, wenn die Maus verweilt"), _preview, Row(4));
+            _tip.SetToolTip(pvLabel, L.T("Wie in der Taskleiste: Bleibt die Maus kurz auf einem laufenden Programm,\nerscheinen seine Fenster als Vorschaubilder. Klick holt ein Fenster nach vorne, × schließt es."));
             _reflection = MakeToggle();
-            Label rfLabel = AddRow(icons, Ui.Get(TextId.Reflection), Ui.Get(TextId.InfoReflection), _reflection, Row(5));
-            _tip.SetToolTip(rfLabel, Ui.Get(TextId.TipReflection));
+            Label rfLabel = AddRow(icons, L.T("Spiegelung"), L.T("Dezente Spiegelung zum Bildschirmrand hin"), _reflection, Row(5));
+            _tip.SetToolTip(rfLabel, L.T("Dezente Spiegelung der Symbole zum Bildschirmrand hin (wie bei RocketDock)."));
             _shelfVisible = MakeToggle();
             _shelfVisible.CheckedChanged += delegate { if (_raise != null) UpdateEnabled(); };
-            Label svLabel = AddRow(icons, Ui.Get(TextId.ShowShelf), Ui.Get(TextId.InfoShowShelf), _shelfVisible, Row(6));
-            _tip.SetToolTip(svLabel, Ui.Get(TextId.TipShowShelf));
+            Label svLabel = AddRow(icons, L.T("Leiste anzeigen"), L.T("Hintergrund hinter den Symbolen"), _shelfVisible, Row(6));
+            _tip.SetToolTip(svLabel, L.T("Aus: kein Hintergrund, nur die Symbole."));
             _shelfOpacity = MakeStepper(10, 100, "%");
             _shelfOpacity.Step = 5;
-            AddRow(icons, Ui.Get(TextId.ShelfOpacity), Ui.Get(TextId.InfoShelfOpacity), _shelfOpacity, Row(7));
+            AddRow(icons, L.T("Deckkraft der Leiste"), L.T("Wie stark der Hintergrund deckt"), _shelfOpacity, Row(7));
             _shelfRadius = MakeStepper(0, 40, "px");
-            Label srLabel = AddRow(icons, Ui.Get(TextId.ShelfRadius), Ui.Get(TextId.InfoShelfRadius), _shelfRadius, Row(8));
-            _tip.SetToolTip(srLabel, Ui.Get(TextId.TipShelfRadius));
+            Label srLabel = AddRow(icons, L.T("Eckenradius der Leiste"), L.T("Rundung der Ecken, 0 = eckig"), _shelfRadius, Row(8));
+            _tip.SetToolTip(srLabel, L.T("0 = eckig. Standard: 8 px wie Fenster und Menüs in Windows 11."));
             ModernButton pack = new ModernButton();
-            pack.Text = Ui.Get(TextId.Open);
+            pack.Text = L.T("Öffnen");
             pack.Size = new Size(S(130), S(30));
-            Label packLabel = AddRow(icons, Ui.Get(TextId.CustomIcons), Ui.Get(TextId.InfoCustomIcons), pack, Row(9));
-            _tip.SetToolTip(packLabel, Ui.Get(TextId.TipCustomIcons));
+            Label packLabel = AddRow(icons, L.T("Eigene Symbole"), L.T("Ordner für Bilder, die Programmsymbole ersetzen"), pack, Row(9));
+            _tip.SetToolTip(packLabel, L.T("Ordner „Symbole“: Ein Bild (PNG oder ICO), das wie der Eintrag oder wie sein Programm heißt\n(z. B. „Editor.png“ oder „notepad.ico“), ersetzt das Programmsymbol. Gilt nach einem Neustart von Dock Pilot.\nHier liegen auch die aus RocketDock übernommenen Symbole."));
             pack.Click += delegate
             {
                 try { Directory.CreateDirectory(Settings.IconDirectory); } catch { }
@@ -287,36 +287,36 @@ namespace DockPilot
         private PageHost PageZoom(int contentX, int top, int colW, int pageH)
         {
             PageHost page = NewPage(contentX, top, colW, pageH);
-            Card zoomCard = AddCard(page, Ui.Get(TextId.PageZoom), 8);
+            Card zoomCard = AddCard(page, L.T("Zoom"), 8);
             _zoomMode = MakeChoice(S(150));
             _zoomMode.SelectionChanged += delegate { if (_raise != null) UpdateEnabled(); };
-            _zoomMode.Choices = new[] { Ui.Get(TextId.ZoomAuto), Ui.Get(TextId.ZoomBubble), Ui.Get(TextId.ZoomSoftBubble), Ui.Get(TextId.ZoomMagnifier), Ui.Get(TextId.ZoomLift), Ui.Get(TextId.ZoomPulse), Ui.Get(TextId.Off) };
-            Label zmLabel = AddRow(zoomCard, Ui.Get(TextId.ZoomEffect), Ui.Get(TextId.InfoZoomEffect), _zoomMode, Row(0));
-            _tip.SetToolTip(zmLabel, Ui.Get(TextId.TipZoomEffect));
+            _zoomMode.Choices = new[] { L.T("Automatisch"), L.T("Blase"), L.T("Weiche Blase"), L.T("Lupe"), L.T("Anheben"), L.T("Pulsieren"), L.T("Aus") };
+            Label zmLabel = AddRow(zoomCard, L.T("Zoom-Effekt"), L.T("Wie die Symbole unter der Maus größer werden"), _zoomMode, Row(0));
+            _tip.SetToolTip(zmLabel, L.T("Wie die Symbole unter der Maus größer werden.\nBlase: die Nachbarn rücken zur Seite.\nWeiche Blase: wie Blase, aber die Nachbarn wachsen kaum mit.\nLupe: vergrößert die Symbole unter der Maus, ohne die anderen zu verschieben.\nAutomatisch: Blase – oder Lupe, sobald das Dock mehr als zwei Drittel des Rands einnimmt.\nAnheben: nur das Symbol unter der Maus wird etwas größer.\nPulsieren: das Symbol wird sanft größer und kleiner.\nAus: keine Vergrößerung.\nDazu lässt sich auf der Seite „Effekte“ eine Hervorhebung wählen."));
             _zoomSize = MakeStepper(16, 256, "px");
-            AddRow(zoomCard, Ui.Get(TextId.ZoomSize), Ui.Get(TextId.InfoZoomSize), _zoomSize, Row(1));
+            AddRow(zoomCard, L.T("Größe unter der Maus"), L.T("Größe des Symbols direkt unter der Maus"), _zoomSize, Row(1));
             _zoomWidth = MakeStepper(1, 6, null);
-            Label zwLabel = AddRow(zoomCard, Ui.Get(TextId.ZoomNeighbors), Ui.Get(TextId.InfoZoomNeighbors), _zoomWidth, Row(2));
-            _tip.SetToolTip(zwLabel, Ui.Get(TextId.TipZoomNeighbors));
+            Label zwLabel = AddRow(zoomCard, L.T("Vergrößerte Nachbarn"), L.T("Wie viele Nachbarn mitwachsen"), _zoomWidth, Row(2));
+            _tip.SetToolTip(zwLabel, L.T("Wie viele Symbole links und rechts der Maus mitwachsen."));
             _keepWidth = MakeToggle();
             _keepWidth.CheckedChanged += delegate { if (_raise != null) UpdateEnabled(); };
-            Label kwLabel = AddRow(zoomCard, Ui.Get(TextId.KeepWidth), Ui.Get(TextId.InfoKeepWidth), _keepWidth, Row(3));
-            _tip.SetToolTip(kwLabel, Ui.Get(TextId.TipKeepWidth));
+            Label kwLabel = AddRow(zoomCard, L.T("Leiste bleibt gleich breit"), L.T("Die Leiste wird beim Zoomen nicht breiter"), _keepWidth, Row(3));
+            _tip.SetToolTip(kwLabel, L.T("Nur bei Blase und Weiche Blase: Die Leiste wird nicht breiter.\nDie übrigen Symbole machen dafür Platz (wie unter einer Lupe)."));
             _keepMode = MakeChoice(S(150));
-            _keepMode.Choices = new[] { Ui.Get(TextId.KeepShrink), Ui.Get(TextId.KeepOverlap) };
-            Label kmLabel = AddRow(zoomCard, Ui.Get(TextId.KeepMode), Ui.Get(TextId.InfoKeepMode), _keepMode, Row(4));
-            _tip.SetToolTip(kmLabel, Ui.Get(TextId.TipKeepMode));
+            _keepMode.Choices = new[] { L.T("Schrumpfen"), L.T("Überlappen") };
+            Label kmLabel = AddRow(zoomCard, L.T("Platz schaffen durch"), L.T("Wie die übrigen Symbole Platz machen"), _keepMode, Row(4));
+            _tip.SetToolTip(kmLabel, L.T("Schrumpfen: die übrigen Symbole werden kleiner.\nÜberlappen: sie bleiben gleich groß und schieben sich übereinander."));
             _minShrink = MakeStepper(50, 100, "%");
             _minShrink.Step = 5;
-            Label msLabel = AddRow(zoomCard, Ui.Get(TextId.MinShrink), Ui.Get(TextId.InfoMinShrink), _minShrink, Row(5));
-            _tip.SetToolTip(msLabel, Ui.Get(TextId.TipMinShrink));
+            Label msLabel = AddRow(zoomCard, L.T("Übrige Symbole mindestens"), L.T("So groß bleiben die übrigen Symbole mindestens"), _minShrink, Row(5));
+            _tip.SetToolTip(msLabel, L.T("So groß (Schrumpfen) bzw. so weit sichtbar (Überlappen) bleiben die übrigen Symbole.\nBei 100 % wächst die Blase nur so weit, wie Platz ist (Reserve)."));
             _reserve = MakeStepper(0, 200, "px");
             _reserve.Step = 4;
-            Label rsLabel = AddRow(zoomCard, Ui.Get(TextId.Reserve), Ui.Get(TextId.InfoReserve), _reserve, Row(6));
-            _tip.SetToolTip(rsLabel, Ui.Get(TextId.TipReserve));
+            Label rsLabel = AddRow(zoomCard, L.T("Reserve an den Enden"), L.T("Zusätzlicher Platz an beiden Enden der Leiste"), _reserve, Row(6));
+            _tip.SetToolTip(rsLabel, L.T("Die Leiste ist an beiden Enden um diesen Wert länger.\nDie Blase nutzt zuerst diesen Platz, erst danach geben die übrigen Symbole Platz her."));
             _edgeGrow = MakeToggle();
-            Label egLabel = AddRow(zoomCard, Ui.Get(TextId.EdgeGrow), Ui.Get(TextId.InfoEdgeGrow), _edgeGrow, Row(7));
-            _tip.SetToolTip(egLabel, Ui.Get(TextId.TipEdgeGrow));
+            Label egLabel = AddRow(zoomCard, L.T("Am Ende hinauswachsen"), L.T("Die Leiste wächst an den Enden über sich hinaus"), _edgeGrow, Row(7));
+            _tip.SetToolTip(egLabel, L.T("Am ersten und letzten Symbol wächst die Leiste ein Stück über ihr Ende hinaus,\nstatt die Blase nach innen zu schieben."));
             return page;
         }
 
@@ -324,21 +324,21 @@ namespace DockPilot
         private PageHost PageEffekte(int contentX, int top, int colW, int pageH)
         {
             PageHost page = NewPage(contentX, top, colW, pageH);
-            Card effects = AddCard(page, Ui.Get(TextId.PageEffects), 2);
+            Card effects = AddCard(page, L.T("Effekte"), 2);
             effects.Height = pageH; // die Vorschau füllt die Seite
             _highlight = MakeChoice(S(150));
             _highlight.SelectionChanged += delegate { if (_raise != null) UpdateEnabled(); };
-            _highlight.Choices = new[] { Ui.Get(TextId.HlNone), Ui.Get(TextId.HlGlow), Ui.Get(TextId.HlBase), Ui.Get(TextId.HlUnderline), Ui.Get(TextId.HlTint), Ui.Get(TextId.HlTilt), Ui.Get(TextId.HlWobble), Ui.Get(TextId.HlBounce), Ui.Get(TextId.HlFocus), Ui.Get(TextId.HlDesaturate) };
-            Label hlLabel = AddRow(effects, Ui.Get(TextId.Highlight), Ui.Get(TextId.InfoHighlight), _highlight, Row(0));
-            _tip.SetToolTip(hlLabel, Ui.Get(TextId.TipHighlight));
+            _highlight.Choices = new[] { L.T("Keine"), L.T("Leuchten"), L.T("Sockel"), L.T("Unterstrich"), L.T("Einfärben"), L.T("Kippen"), L.T("Wackeln"), L.T("Federn"), L.T("Fokus"), L.T("Entsättigen") };
+            Label hlLabel = AddRow(effects, L.T("Hervorhebung"), L.T("Zusätzliche Hervorhebung unter der Maus"), _highlight, Row(0));
+            _tip.SetToolTip(hlLabel, L.T("Hebt das Symbol unter der Maus hervor – zusätzlich zum Zoom-Effekt.\nLeuchten: weicher Schein in Akzentfarbe hinter dem Symbol.\nSockel: helle Fläche hinter dem Symbol, wie in der Taskleiste.\nUnterstrich: ein Strich in Akzentfarbe wächst unter dem Symbol.\nEinfärben: ein Hauch Akzentfarbe auf dem Symbol.\nKippen: das Symbol neigt sich zur Maus.\nWackeln: kurzes Schütteln beim Überfahren.\nFedern: das Symbol hüpft beim Überfahren kurz hoch.\nFokus: weiter entfernte Symbole werden nach kurzem Verweilen blasser.\nEntsättigen: wie Fokus, die entfernten Symbole werden grau statt blass."));
             _strength = MakeStepper(20, 200, "%");
             _strength.Step = 10;
-            Label stLabel = AddRow(effects, Ui.Get(TextId.Strength), Ui.Get(TextId.InfoStrength), _strength, Row(1));
-            _tip.SetToolTip(stLabel, Ui.Get(TextId.TipStrength));
-            Label pvTitle = MakeLabel(Ui.Get(TextId.PreviewTitle), 13.5f, false);
+            Label stLabel = AddRow(effects, L.T("Stärke"), L.T("Wie kräftig Hervorhebung und Pulsieren sind"), _strength, Row(1));
+            _tip.SetToolTip(stLabel, L.T("Wie kräftig die Hervorhebung und das Pulsieren ausfallen. Standard: 100 %."));
+            Label pvTitle = MakeLabel(L.T("Vorschau"), 13.5f, false);
             effects.Controls.Add(pvTitle);
             pvTitle.Location = new Point(S(18), Row(2) + S(8));
-            _tip.SetToolTip(pvTitle, Ui.Get(TextId.TipPreview));
+            _tip.SetToolTip(pvTitle, L.T("Zeigt Zoom-Effekt und Hervorhebung mit den ersten Einträgen des Docks –\nsofort, ohne zu speichern. Auch das echte Dock zeigt Änderungen sofort."));
             _effectPreview = new EffectPreview();
             _effectPreview.Font = Font;
             int py = Row(2) + S(36);
@@ -351,9 +351,9 @@ namespace DockPilot
         private PageHost PageBeschriftung(int contentX, int top, int colW, int pageH)
         {
             PageHost page = NewPage(contentX, top, colW, pageH);
-            Card label = AddCard(page, Ui.Get(TextId.PageLabels), 7);
+            Card label = AddCard(page, L.T("Beschriftung"), 7);
             _labels = MakeToggle();
-            AddRow(label, Ui.Get(TextId.ShowLabels), Ui.Get(TextId.InfoShowLabels), _labels, Row(0));
+            AddRow(label, L.T("Beschriftung anzeigen"), L.T("Namen der Einträge anzeigen"), _labels, Row(0));
             _labelFont = MakeChoice(S(240));
             _fontNames = new List<string>();
             try
@@ -365,19 +365,19 @@ namespace DockPilot
             catch { }
             _fontNames.Sort(StringComparer.CurrentCultureIgnoreCase);
             List<string> fontChoices = new List<string>();
-            fontChoices.Add(Ui.Get(TextId.WindowsDefault));
+            fontChoices.Add(L.T("Windows-Standard"));
             fontChoices.AddRange(_fontNames);
             _labelFont.Choices = fontChoices.ToArray();
-            Label lfLabel = AddRow(label, Ui.Get(TextId.Font), Ui.Get(TextId.InfoFont), _labelFont, Row(1), S(40));
-            _tip.SetToolTip(lfLabel, Ui.Get(TextId.TipFontDefault, Theme.FontFamilyName));
+            Label lfLabel = AddRow(label, L.T("Schriftart"), L.T("Schriftart der Beschriftung"), _labelFont, Row(1), S(40));
+            _tip.SetToolTip(lfLabel, L.F("Windows-Standard: {0} – die Schrift von Windows 11 (unter Windows 10 Segoe UI).", Theme.FontFamilyName));
             _labelSize = MakeStepper(9, 32, "px");
-            AddRow(label, Ui.Get(TextId.FontSize), Ui.Get(TextId.InfoLabelSize), _labelSize, Row(2));
+            AddRow(label, L.T("Schriftgröße"), L.T("Größe der Beschriftung"), _labelSize, Row(2));
             _labelBold = MakeToggle();
-            AddRow(label, Ui.Get(TextId.Bold), Ui.Get(TextId.InfoBold), _labelBold, Row(3));
+            AddRow(label, L.T("Fett"), L.T("Beschriftung fett darstellen"), _labelBold, Row(3));
             _labelColor = MakeChoice(S(150));
-            _labelColor.Choices = new[] { Ui.Get(TextId.ColWhite), Ui.Get(TextId.ColBlack), Ui.Get(TextId.ColWindows), Ui.Get(TextId.ColAccent), Ui.Get(TextId.ColCustom) };
-            Label lcLabel = AddRow(label, Ui.Get(TextId.FontColor), Ui.Get(TextId.InfoFontColor), _labelColor, Row(4), S(40));
-            _tip.SetToolTip(lcLabel, Ui.Get(TextId.TipFontColor));
+            _labelColor.Choices = new[] { L.T("Weiß"), L.T("Schwarz"), L.T("Wie Windows"), L.T("Akzentfarbe"), L.T("Eigene Farbe") };
+            Label lcLabel = AddRow(label, L.T("Schriftfarbe"), L.T("Farbe der Beschriftung"), _labelColor, Row(4), S(40));
+            _tip.SetToolTip(lcLabel, L.T("Wie Windows: im hellen Modus dunkel, im dunklen Modus hell."));
             _labelSwatch = new LabelSwatch(_sc);
             _labelSwatch.Size = new Size(S(32), S(32));
             _labelSwatch.Location = new Point(label.Width - S(18) - _labelSwatch.Width, _labelColor.Top);
@@ -391,12 +391,12 @@ namespace DockPilot
             _labelShadow = MakeSlider();
             _labelShadow.Maximum = 10; // 0 – 100 % in Schritten von 10 %
             _labelShadowValue = MakeValueLabel();
-            Label shLabel = AddRow(label, Ui.Get(TextId.ShadowStrength), Ui.Get(TextId.InfoShadowStrength), _labelShadow, Row(5), S(64));
+            Label shLabel = AddRow(label, L.T("Schattenstärke"), L.T("Der Schatten hält die Schrift lesbar"), _labelShadow, Row(5), S(64));
             PlaceValue(label, _labelShadowValue, Row(5));
-            _tip.SetToolTip(shLabel, Ui.Get(TextId.TipShadowStrength));
+            _tip.SetToolTip(shLabel, L.T("Wie kräftig der weiche Schatten hinter der Schrift ist –\ner hält sie auf hellen und dunklen Hintergründen lesbar. 0 % = kein Schatten."));
             _labelShadowSize = MakeStepper(1, 8, "px");
-            Label ssLabel = AddRow(label, Ui.Get(TextId.ShadowSize), Ui.Get(TextId.InfoShadowSize), _labelShadowSize, Row(6));
-            _tip.SetToolTip(ssLabel, Ui.Get(TextId.TipShadowSize));
+            Label ssLabel = AddRow(label, L.T("Schattengröße"), L.T("Wie weit der Schatten reicht"), _labelShadowSize, Row(6));
+            _tip.SetToolTip(ssLabel, L.T("Wie weit der Schatten um die Schrift herum reicht. Standard: 3 px."));
             _labelShadow.ValueChanged += delegate { _labelShadowValue.Text = _labelShadow.Value * 10 + " %"; if (_raise != null && _labelBold != null) _labelShadowSize.Enabled = _labels.Checked && _labelShadow.Value > 0; };
             _labels.CheckedChanged += delegate { UpdateEnabled(); };
             return page;
@@ -406,48 +406,48 @@ namespace DockPilot
         private PageHost PageOrdnermenues(int contentX, int top, int colW, int pageH)
         {
             PageHost page = NewPage(contentX, top, colW, pageH);
-            Card menus = AddCard(page, Ui.Get(TextId.PageFolderMenus), 9);
-            string same = Ui.Get(TextId.MenuSameSize);
+            Card menus = AddCard(page, L.T("Ordnermenüs"), 9);
+            string same = L.T("\nTray- und Rechtsklick-Menü bleiben in der Standardgröße.");
             _menuFont = MakeStepper(80, 160, "pt");
             _menuFont.Step = 5;       // in halben Punkten
             _menuFont.Divisor = 10;   // Wert in Zehntel-Punkt, Anzeige „9,5 pt“
-            Label mfLabel = AddRow(menus, Ui.Get(TextId.FontSize), Ui.Get(TextId.InfoMenuFont), _menuFont, Row(0));
-            _tip.SetToolTip(mfLabel, Ui.Get(TextId.TipMenuFont) + same);
+            Label mfLabel = AddRow(menus, L.T("Schriftgröße"), L.T("Schriftgröße in den Ordnermenüs"), _menuFont, Row(0));
+            _tip.SetToolTip(mfLabel, L.T("Schriftgröße in den Ordnermenüs (Standard 9,5 pt).") + same);
             _menuIcon = MakeStepper(16, 48, "px");
             _menuIcon.Step = 2;
-            Label miLabel = AddRow(menus, Ui.Get(TextId.IconSize), Ui.Get(TextId.InfoMenuIcon), _menuIcon, Row(1));
-            _tip.SetToolTip(miLabel, Ui.Get(TextId.TipMenuIcon) + same);
+            Label miLabel = AddRow(menus, L.T("Symbolgröße"), L.T("Größe der Datei- und Ordnersymbole"), _menuIcon, Row(1));
+            _tip.SetToolTip(miLabel, L.T("Größe der Datei- und Ordnersymbole in den Ordnermenüs (Standard 16 px).") + same);
             _menuRows = MakeChoice(S(150));
-            _menuRows.Choices = new[] { Ui.Get(TextId.RowsCompact), Ui.Get(TextId.RowsNormal), Ui.Get(TextId.RowsAiry) };
-            Label mrLabel = AddRow(menus, Ui.Get(TextId.RowSpacing), Ui.Get(TextId.InfoRowSpacing), _menuRows, Row(2));
-            _tip.SetToolTip(mrLabel, Ui.Get(TextId.TipRowSpacing));
+            _menuRows.Choices = new[] { L.T("Kompakt"), L.T("Normal"), L.T("Luftig") };
+            Label mrLabel = AddRow(menus, L.T("Zeilenabstand"), L.T("Abstand zwischen den Einträgen"), _menuRows, Row(2));
+            _tip.SetToolTip(mrLabel, L.T("Kompakt passt mehr Einträge auf den Bildschirm, luftig liest sich leichter."));
             _menuWidth = MakeStepper(0, 1200, "px");
             _menuWidth.Step = 50;
-            _menuWidth.OffText = Ui.Get(TextId.Unlimited);
+            _menuWidth.OffText = L.T("unbegrenzt");
             _menuWidth.OffMin = 200;
             _menuWidth.Width = S(150);
-            Label mwLabel = AddRow(menus, Ui.Get(TextId.MaxWidth), Ui.Get(TextId.InfoMaxWidth), _menuWidth, Row(3));
-            _tip.SetToolTip(mwLabel, Ui.Get(TextId.TipMaxWidth));
+            Label mwLabel = AddRow(menus, L.T("Höchstbreite"), L.T("Längere Namen werden gekürzt"), _menuWidth, Row(3));
+            _tip.SetToolTip(mwLabel, L.T("Längere Namen werden mit „…“ gekürzt, der ganze Name steht im Tooltip."));
             _menuItems = MakeStepper(0, 100, "");
             _menuItems.Step = 5;
-            _menuItems.OffText = Ui.Get(TextId.Unlimited);
+            _menuItems.OffText = L.T("unbegrenzt");
             _menuItems.OffMin = 5;
             _menuItems.Width = S(150);
-            Label mnLabel = AddRow(menus, Ui.Get(TextId.MaxItems), Ui.Get(TextId.InfoMaxItems), _menuItems, Row(4));
-            _tip.SetToolTip(mnLabel, Ui.Get(TextId.TipMaxItems));
+            Label mnLabel = AddRow(menus, L.T("Höchstens Einträge"), L.T("Bei mehr Einträgen wird geblättert"), _menuItems, Row(4));
+            _tip.SetToolTip(mnLabel, L.T("Bei mehr Einträgen wird im Menü geblättert (Mausrad oder Pfeile) –\nunbegrenzt: bis zum Bildschirmrand."));
             _menuExt = MakeToggle();
-            Label meLabel = AddRow(menus, Ui.Get(TextId.ShowExtensions), Ui.Get(TextId.InfoShowExtensions), _menuExt, Row(5));
-            _tip.SetToolTip(meLabel, Ui.Get(TextId.TipShowExtensions));
+            Label meLabel = AddRow(menus, L.T("Dateiendungen anzeigen"), L.T("Z. B. „Bericht.docx“ statt „Bericht“"), _menuExt, Row(5));
+            _tip.SetToolTip(meLabel, L.T("Z. B. „Bericht.docx“ statt „Bericht“. Verknüpfungen erscheinen immer ohne Endung."));
             _menuHidden = MakeToggle();
-            Label mhLabel = AddRow(menus, Ui.Get(TextId.ShowHidden), Ui.Get(TextId.InfoShowHidden), _menuHidden, Row(6));
-            _tip.SetToolTip(mhLabel, Ui.Get(TextId.TipShowHidden));
+            Label mhLabel = AddRow(menus, L.T("Versteckte Dateien anzeigen"), L.T("Auch versteckte Dateien und Systemdateien"), _menuHidden, Row(6));
+            _tip.SetToolTip(mhLabel, L.T("Auch versteckte Dateien und Systemdateien wie desktop.ini anzeigen."));
             _menuOpenTop = MakeToggle();
-            Label moLabel = AddRow(menus, Ui.Get(TextId.OpenFolderTop), Ui.Get(TextId.InfoOpenFolderTop), _menuOpenTop, Row(7));
-            _tip.SetToolTip(moLabel, Ui.Get(TextId.TipOpenFolderTop));
+            Label moLabel = AddRow(menus, L.T("„Ordner öffnen“ oben"), L.T("Oben in jedem Menü den Ordner im Explorer öffnen"), _menuOpenTop, Row(7));
+            _tip.SetToolTip(moLabel, L.T("Oben in jedem Ordnermenü und Untermenü: den Ordner im Explorer öffnen.\nSonst steht „Ordner öffnen“ nur im Rechtsklick-Menü des Symbols."));
             _menuDelay = MakeStepper(0, 2000, "ms");
             _menuDelay.Step = 50;
-            Label mdLabel = AddRow(menus, Ui.Get(TextId.SubmenuDelay), Ui.Get(TextId.InfoSubmenuDelay), _menuDelay, Row(8));
-            _tip.SetToolTip(mdLabel, Ui.Get(TextId.TipSubmenuDelay));
+            Label mdLabel = AddRow(menus, L.T("Untermenüs öffnen nach"), L.T("Wartezeit, bis ein Unterordner aufklappt"), _menuDelay, Row(8));
+            _tip.SetToolTip(mdLabel, L.T("Wie lange die Maus auf einem Unterordner verweilen muss, bis er aufklappt\n(Windows-Standard 400 ms). Etwas länger verhindert falsche Untermenüs beim schrägen Ziehen."));
             return page;
         }
 
@@ -455,34 +455,63 @@ namespace DockPilot
         private PageHost PageVerhalten(int contentX, int top, int colW, int pageH)
         {
             PageHost page = NewPage(contentX, top, colW, pageH);
-            Card behave = AddCard(page, Ui.Get(TextId.PageBehavior), 8);
+            Card behave = AddCard(page, L.T("Verhalten"), 8);
             _autoHide = MakeToggle();
-            AddRow(behave, Ui.Get(TextId.AutoHide), Ui.Get(TextId.InfoAutoHide), _autoHide, Row(0));
+            AddRow(behave, L.T("Automatisch ausblenden"), L.T("Das Dock erscheint, wenn die Maus an den Rand kommt"), _autoHide, Row(0));
             _showDelay = MakeSlider();
             _showValue = MakeValueLabel();
-            AddRow(behave, Ui.Get(TextId.ShowAfter), Ui.Get(TextId.InfoShowAfter), _showDelay, Row(1), S(64));
+            AddRow(behave, L.T("Einblenden nach"), L.T("Wartezeit bis zum Einblenden"), _showDelay, Row(1), S(64));
             PlaceValue(behave, _showValue, Row(1));
             _hideDelay = MakeSlider();
             _hideValue = MakeValueLabel();
-            AddRow(behave, Ui.Get(TextId.HideAfter), Ui.Get(TextId.InfoHideAfter), _hideDelay, Row(2), S(64));
+            AddRow(behave, L.T("Ausblenden nach"), L.T("Wartezeit bis zum Ausblenden"), _hideDelay, Row(2), S(64));
             PlaceValue(behave, _hideValue, Row(2));
             _fullscreen = MakeToggle();
-            Label fsLabel = AddRow(behave, Ui.Get(TextId.HideFullscreen), Ui.Get(TextId.InfoHideFullscreen), _fullscreen, Row(3));
-            _tip.SetToolTip(fsLabel, Ui.Get(TextId.TipHideFullscreen));
+            Label fsLabel = AddRow(behave, L.T("Bei Vollbild ausblenden"), L.T("Bei Spielen und Videos im Vollbild verborgen"), _fullscreen, Row(3));
+            _tip.SetToolTip(fsLabel, L.T("Läuft auf diesem Bildschirm ein Spiel oder Video im Vollbild,\nbleibt das Dock verborgen (Tastenkürzel holt es trotzdem)."));
             _activate = MakeToggle();
-            Label actLabel = AddRow(behave, Ui.Get(TextId.ActivateRunning), Ui.Get(TextId.InfoActivateRunning), _activate, Row(4));
-            _tip.SetToolTip(actLabel, Ui.Get(TextId.TipActivateRunning));
+            Label actLabel = AddRow(behave, L.T("Laufende nach vorne holen"), L.T("Ein Klick holt ein laufendes Programm nach vorne"), _activate, Row(4));
+            _tip.SetToolTip(actLabel, L.T("Läuft ein Programm schon, holt ein Klick sein Fenster nach vorne\n(wie in der Taskleiste). Umschalt + Klick startet es trotzdem neu."));
             _locked = MakeToggle();
-            AddRow(behave, Ui.Get(TextId.LockItems), Ui.Get(TextId.InfoLockItems), _locked, Row(5));
+            AddRow(behave, L.T("Einträge sperren"), L.T("Einträge lassen sich nicht versehentlich verschieben"), _locked, Row(5));
             _anim = MakeChoice(S(132));
-            _anim.Choices = new[] { Ui.Get(TextId.Off), Ui.Get(TextId.AnimFast), Ui.Get(TextId.RowsNormal), Ui.Get(TextId.AnimSlow) };
-            Label animLabel = AddRow(behave, Ui.Get(TextId.Animations), Ui.Get(TextId.InfoAnimations), _anim, Row(6));
-            _tip.SetToolTip(animLabel, Ui.Get(TextId.TipAnimations));
+            _anim.Choices = new[] { L.T("Aus"), L.T("Schnell"), L.T("Normal"), L.T("Langsam") };
+            Label animLabel = AddRow(behave, L.T("Animationen"), L.T("Tempo von Zoom, Ein- und Ausblenden"), _anim, Row(6));
+            _tip.SetToolTip(animLabel, L.T("Tempo von Vergrößerung, Ein- und Ausblenden und Hüpfen."));
             _hotkey = new ComboHotkeyBox();
             _hotkey.Size = new Size(S(176), S(32));
-            Label hkLabel = AddRow(behave, Ui.Get(TextId.Hotkey), Ui.Get(TextId.InfoHotkey), _hotkey, Row(7));
-            _tip.SetToolTip(hkLabel, Ui.Get(TextId.TipHotkey));
+            Label hkLabel = AddRow(behave, L.T("Tastenkürzel"), L.T("Tastenkürzel zum Ein- und Ausblenden"), _hotkey, Row(7));
+            _tip.SetToolTip(hkLabel, L.T("Blendet das Dock ein und aus. Feld anklicken und Tasten drücken,\nEntf löscht das Tastenkürzel."));
             return page;
+        }
+
+        /// <summary>Sprachmenü: „Automatisch (<erkannte Sprache>)“, dann die vorhandenen Sprachen mit ihren eigenen
+        /// Namen in der festen Reihenfolge (L.Languages).</summary>
+        private static string[] LanguageChoices()
+        {
+            L.Language[] languages = L.Languages;
+            string[] choices = new string[languages.Length + 1];
+            choices[0] = L.F("Automatisch ({0})", L.AutoLanguage.NativeName);
+            for (int i = 0; i < languages.Length; i++) choices[i + 1] = languages[i].NativeName;
+            return choices;
+        }
+
+        /// <summary>Eintrag im Sprachmenü zur Einstellung (0 = Automatisch).</summary>
+        private static int LanguageIndex(string setting)
+        {
+            if (string.Equals(setting, L.AutoSetting, StringComparison.OrdinalIgnoreCase)) return 0;
+            L.Language found = L.Find(setting);
+            L.Language[] languages = L.Languages;
+            for (int i = 0; i < languages.Length; i++)
+                if (languages[i] == found) return i + 1;
+            return 0;
+        }
+
+        /// <summary>Einstellung zum Eintrag im Sprachmenü; gespeichert wird der Code, sonst „Auto“.</summary>
+        private static string LanguageSetting(int index)
+        {
+            L.Language[] languages = L.Languages;
+            return index >= 1 && index <= languages.Length ? languages[index - 1].Code : L.AutoSetting;
         }
 
         /// <summary>
@@ -493,42 +522,42 @@ namespace DockPilot
         {
             PageHost page = NewPage(contentX, top, colW, pageH);
 
-            Card general = AddCard(page, Ui.Get(TextId.PageGeneral), 1);
+            Card general = AddCard(page, L.T("Allgemein"), 1);
             _language = MakeChoice(S(200));
-            _language.Choices = new[] { Ui.Get(TextId.LanguageAuto, Ui.LanguageName(Ui.ResolveLanguage(UiLanguage.Auto))), "Deutsch", "English" };
-            Label langLabel = AddRow(general, Ui.Get(TextId.Language), Ui.Get(TextId.InfoLanguage), _language, Row(0));
-            _tip.SetToolTip(langLabel, Ui.Get(TextId.TipLanguage));
+            _language.Choices = LanguageChoices();
+            Label langLabel = AddRow(general, L.T("Sprache"), L.T("Sprache von Einstellungen, Menüs und Meldungen"), _language, Row(0));
+            _tip.SetToolTip(langLabel, L.T("Automatisch: nach der Anzeigesprache von Windows. Gibt es sie in Dock Pilot nicht, gilt Englisch."));
 
-            Card start = AddCard(page, Ui.Get(TextId.CardStartup), 1);
+            Card start = AddCard(page, L.T("Start und Hintergrund"), 1);
             _autostart = MakeToggle();
-            AddRow(start, Ui.Get(TextId.StartWithWindows), Ui.Get(TextId.InfoStartWithWindows), _autostart, Row(0));
+            AddRow(start, L.T("Mit Windows starten"), L.T("Dock Pilot nach der Anmeldung starten"), _autostart, Row(0));
 
-            Card updates = AddCard(page, Ui.Get(TextId.Updates), 2);
+            Card updates = AddCard(page, L.T("Updates"), 2);
             _updateCheck = MakeToggle();
-            AddRow(updates, Ui.Get(TextId.CheckAutomatically), Ui.Get(TextId.InfoCheckAutomatically), _updateCheck, Row(0));
+            AddRow(updates, L.T("Automatisch prüfen"), L.T("Kurz nach dem Start und alle 6 Stunden auf GitHub"), _updateCheck, Row(0));
             _autoInstall = MakeToggle();
-            _autoInstallLabel = AddRow(updates, Ui.Get(TextId.UpdateAutomatically), Ui.Get(TextId.InfoUpdateAutomatically), _autoInstall, Row(1));
-            _tip.SetToolTip(_autoInstallLabel, Ui.Get(TextId.AutoUpdateTip));
-            _tip.SetToolTip(_autoInstall, Ui.Get(TextId.AutoUpdateTip));
+            _autoInstallLabel = AddRow(updates, L.T("Automatisch aktualisieren"), L.T("Neue Version ohne Rückfrage installieren"), _autoInstall, Row(1));
+            _tip.SetToolTip(_autoInstallLabel, L.T("Eine neue Version ohne Rückfrage installieren, sobald Dock Pilot nicht beschäftigt ist. Dock Pilot startet danach von selbst neu (im Infobereich, wenn das Fenster vorher zu war)."));
+            _tip.SetToolTip(_autoInstall, L.T("Eine neue Version ohne Rückfrage installieren, sobald Dock Pilot nicht beschäftigt ist. Dock Pilot startet danach von selbst neu (im Infobereich, wenn das Fenster vorher zu war)."));
             _updateCheck.CheckedChanged += delegate { SyncAutoInstall(); };
             if (Demo.Active) _autoInstall.Enabled = false;
 
-            Card backup = AddCard(page, Ui.Get(TextId.CardBackup), 4);
+            Card backup = AddCard(page, L.T("Sichern und Wiederherstellen"), 4);
             ModernButton save = new ModernButton();
-            save.Text = Ui.Get(TextId.BackupDots);
+            save.Text = L.T("Sichern …");
             save.Size = new Size(S(150), S(30));
-            AddRow(backup, Ui.Get(TextId.BackupTitle), Ui.Get(TextId.InfoBackup), save, Row(0));
+            AddRow(backup, L.T("Dock und Einstellungen sichern"), L.T("Einträge, Einstellungen und eigene Symbole in eine Datei"), save, Row(0));
             save.Click += delegate { ExportBackup(); };
             ModernButton restore = new ModernButton();
-            restore.Text = Ui.Get(TextId.RestoreDots);
+            restore.Text = L.T("Wiederherstellen …");
             restore.Size = new Size(S(150), S(30));
-            AddRow(backup, Ui.Get(TextId.RestoreBackup), Ui.Get(TextId.InfoRestore), restore, Row(1));
+            AddRow(backup, L.T("Sicherung wiederherstellen"), L.T("Ersetzt Dock und Einstellungen aus einer Sicherung"), restore, Row(1));
             restore.Click += delegate { RestoreBackup(); };
             ModernButton import = new ModernButton();
-            import.Text = Ui.Get(TextId.ImportDots);
+            import.Text = L.T("Importieren …");
             import.Size = new Size(S(150), S(30));
-            Label impLabel = AddRow(backup, Ui.Get(TextId.ImportRocketDock), Ui.Get(TextId.InfoImportRocketDock), import, Row(2));
-            _tip.SetToolTip(impLabel, Ui.Get(TextId.TipImportRocketDock));
+            Label impLabel = AddRow(backup, L.T("RocketDock übernehmen"), L.T("Einträge und Einstellungen aus RocketDock"), import, Row(2));
+            _tip.SetToolTip(impLabel, L.T("Einträge, Ordnermenüs und Einstellungen aus der Settings.ini\nvon RocketDock übernehmen."));
             import.Click += delegate
             {
                 if (ImportRocketDock != null && ImportRocketDock(this))
@@ -540,10 +569,10 @@ namespace DockPilot
                 }
             };
             ModernButton data = new ModernButton();
-            data.Text = Ui.Get(TextId.Open);
+            data.Text = L.T("Öffnen");
             data.Size = new Size(S(150), S(30));
-            Label dataLabel = AddRow(backup, Ui.Get(TextId.DataFolder), Ui.Get(TextId.InfoDataFolder), data, Row(3));
-            _tip.SetToolTip(dataLabel, Ui.Get(TextId.TipDataFolder));
+            Label dataLabel = AddRow(backup, L.T("Datenordner"), L.T("Einstellungen, Einträge und eigene Symbole"), data, Row(3));
+            _tip.SetToolTip(dataLabel, L.T("Einstellungen, Einträge (Dock.ini) und eigene Symbole."));
             data.Click += delegate { Shell.Open(Settings.DataDirectory, "", ""); };
             return page;
         }
@@ -552,9 +581,9 @@ namespace DockPilot
         {
             Screen[] all = Screen.AllScreens;
             string[] names = new string[all.Length + 1];
-            names[0] = Ui.Get(TextId.PrimaryScreen);
+            names[0] = L.T("Hauptbildschirm");
             for (int i = 0; i < all.Length; i++)
-                names[i + 1] = Ui.Get(TextId.MonitorName, i + 1, all[i].Bounds.Width, all[i].Bounds.Height) + (all[i].Primary ? Ui.Get(TextId.PrimaryMark) : "");
+                names[i + 1] = L.F("Bildschirm {0} · {1} × {2}", i + 1, all[i].Bounds.Width, all[i].Bounds.Height) + (all[i].Primary ? L.T(" (Haupt)") : "");
             return names;
         }
 

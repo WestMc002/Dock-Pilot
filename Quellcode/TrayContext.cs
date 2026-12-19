@@ -46,7 +46,7 @@ namespace DockPilot
 
             Theme.Accent = Theme.SystemAccent;
             _settings = Settings.Load();
-            if (!Demo.Active) Ui.Language = Ui.ResolveLanguage(_settings.Language);
+            if (!Demo.Active) L.Set(_settings.Language);
             if (_settings.Profile.Length > 0 && !Directory.Exists(DockStore.DirectoryOf(_settings.Profile))) _settings.Profile = ""; // Profilordner fehlt
             DockStore.Profile = _settings.Profile;
             _appIcon = LoadIcon(32);
@@ -60,7 +60,7 @@ namespace DockPilot
             {
                 string rd = RocketDockImport.Find();
                 if (rd != null && MessageBox.Show(
-                    Ui.Get(TextId.RocketDockFound),
+                    L.T("RocketDock ist auf diesem PC installiert.\n\nAlle Einträge, Ordnermenüs und Einstellungen aus RocketDock übernehmen?"),
                     AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                 {
                     List<DockItem> imported = RunImport(rd, null);
@@ -129,13 +129,13 @@ namespace DockPilot
             {
                 _settings.FirstRun = false;
                 _settings.Save();
-                _tray.ShowBalloonTip(7000, Ui.Get(TextId.RunningTitle),
-                    Ui.Get(TextId.RunningText),
+                _tray.ShowBalloonTip(7000, L.T("Dock Pilot läuft"),
+                    L.T("Rechtsklick ins Dock: Einträge hinzufügen, bearbeiten und Einstellungen. Programme und Ordner lassen sich aus dem Explorer ins Dock ziehen."),
                     ToolTipIcon.Info);
             }
             if (!_dock.HotkeyOk && _settings.HotkeyKey > 0)
-                _tray.ShowBalloonTip(6000, Ui.Get(TextId.HotkeyTakenTitle),
-                    Ui.Get(TextId.HotkeyTakenText, ComboHotkeyBox.Describe(_settings.HotkeyModifiers, _settings.HotkeyKey)),
+                _tray.ShowBalloonTip(6000, L.T("Tastenkürzel belegt"),
+                    L.F("{0} nutzt schon ein anderes Programm (z. B. noch RocketDock?).", ComboHotkeyBox.Describe(_settings.HotkeyModifiers, _settings.HotkeyKey)),
                     ToolTipIcon.Warning);
             WarnIfRocketDockRunning();
 
@@ -145,14 +145,14 @@ namespace DockPilot
                 string result = Updater.LastResult(Program.UpdateAttempt);
                 // kurze, verständliche Meldung; der technische Text steht im Fehlerprotokoll
                 if (result != null && result.StartsWith("OK "))
-                    _tray.ShowBalloonTip(6000, Ui.Get(TextId.UpdatedTitle), Ui.Get(TextId.UpdatedText, AppInfo.ShortVersion(result.Substring(2).Trim())), ToolTipIcon.Info);
+                    _tray.ShowBalloonTip(6000, L.T("Dock Pilot aktualisiert"), L.F("Version {0} ist installiert.", AppInfo.ShortVersion(result.Substring(2).Trim())), ToolTipIcon.Info);
                 else if (result != null && result.StartsWith("ZURUECK"))
-                    _tray.ShowBalloonTip(6000, Ui.Get(TextId.RestoredTitle), Ui.Get(TextId.RestoredText), ToolTipIcon.Info);
+                    _tray.ShowBalloonTip(6000, L.T("Vorherige Version wiederhergestellt"), L.T("Das Update kann jetzt erneut installiert werden."), ToolTipIcon.Info);
                 else if (result != null)
                 {
                     Log.Write("Update", result);
-                    _tray.ShowBalloonTip(8000, Ui.Get(TextId.UpdateNotInstalled),
-                        Ui.Get(TextId.UpdateFailedText), ToolTipIcon.Warning);
+                    _tray.ShowBalloonTip(8000, L.T("Update nicht installiert"),
+                        L.T("Die bisherige Version läuft weiter. Einzelheiten stehen im Fehlerprotokoll."), ToolTipIcon.Warning);
                 }
                 // Einstellungen waren vor dem Update offen: wieder öffnen
                 if (!trayOnly) _invoker.BeginInvoke((MethodInvoker)ShowSettings);
@@ -216,14 +216,14 @@ namespace DockPilot
                     Updater.InstallSilently(_invoker, trayOnly, delegate (string error)
                     {
                         EndInstallNow("Installation fehlgeschlagen", true);
-                        MessageBox.Show(Ui.Get(TextId.UpdateNotInstalledError, error),
+                        MessageBox.Show(L.F("Update nicht installiert – Dock Pilot läuft in der bisherigen Version weiter.\n\n{0}", error),
                             AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     });
                 });
             if (Program.OldInstanceUnclear && !Demo.Active)
                 _invoker.BeginInvoke((MethodInvoker)delegate
                 {
-                    MessageBox.Show(Ui.Get(TextId.OldInstanceUnclear),
+                    MessageBox.Show(L.T("Update nicht installiert – die bisherige Dock-Pilot-Instanz hat sich nicht nachweislich beendet.\n\nDock Pilot läuft in der bisherigen Version weiter. Das Update kann später erneut gestartet werden."),
                         AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 });
             _autoRetry = new System.Windows.Forms.Timer();
@@ -270,14 +270,14 @@ namespace DockPilot
         private void AskOldTask(OldTask task)
         {
             bool ours = Autostart.IsOwnExe(task);
-            string cmds = task.Commands.Count > 0 ? string.Join("\n", task.Commands.ToArray()) : Ui.Get(TextId.NoAction);
-            string text = Ui.Get(TextId.OldTaskIntro) +
-                          (task.Highest ? Ui.Get(TextId.OldTaskElevated) : "") + ":\n\n" + cmds +
-                          (task.User.Length > 0 ? "\n" + Ui.Get(TextId.OldTaskUser, task.User) : "") + "\n\n" +
-                          (ours ? Ui.Get(TextId.OldTaskOurs)
-                                : Ui.Get(TextId.OldTaskForeign)) +
-                          "\n\n" + Ui.Get(TextId.OldTaskRemove) +
-                          (ours ? " " + Ui.Get(TextId.OldTaskAfter) : "");
+            string cmds = task.Commands.Count > 0 ? string.Join("\n", task.Commands.ToArray()) : L.T("(keine Aktion)");
+            string text = L.T("In der Aufgabenplanung gibt es noch die Aufgabe „Dock Pilot“ aus einer früheren Version") +
+                          (task.Highest ? L.T(" (startet mit Administratorrechten)") : "") + ":\n\n" + cmds +
+                          (task.User.Length > 0 ? "\n" + L.F("Benutzer: {0}", task.User) : "") + "\n\n" +
+                          (ours ? L.T("Dock Pilot verwendet diesen Autostart nicht mehr: Damit liefe das Dock und alles, was Sie daraus starten, als Administrator.")
+                                : L.T("Die Aufgabe startet nicht nur dieses Dock Pilot. Prüfen Sie sie bitte genau.")) +
+                          "\n\n" + L.T("Aufgabe jetzt entfernen? Windows fragt dafür nach Administratorrechten.") +
+                          (ours ? " " + L.T("Dock Pilot startet danach weiter mit Windows, aber mit normalen Rechten.") : "");
             DialogResult answer = MessageBox.Show(text, AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
                 ours ? MessageBoxDefaultButton.Button1 : MessageBoxDefaultButton.Button2);
             if (answer != DialogResult.Yes)
@@ -288,12 +288,12 @@ namespace DockPilot
             }
             if (!Autostart.RemoveOldTask(task))
             {
-                MessageBox.Show(Ui.Get(TextId.OldTaskNotRemoved),
+                MessageBox.Show(L.T("Die Aufgabe wurde nicht entfernt (Nachfrage abgebrochen oder Aufgabe inzwischen verändert). Dock Pilot fragt beim nächsten Start erneut."),
                     AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             if (ours && !Autostart.IsEnabled && !Autostart.Set(true))
-                MessageBox.Show(Ui.Get(TextId.OldTaskNoAutostart),
+                MessageBox.Show(L.T("Die Aufgabe ist entfernt, aber der Autostart konnte nicht eingerichtet werden."),
                     AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
@@ -360,7 +360,7 @@ namespace DockPilot
 
         private static string ProfileLabel(string profile)
         {
-            return string.IsNullOrEmpty(profile) ? Ui.Get(TextId.DefaultProfile) : profile;
+            return string.IsNullOrEmpty(profile) ? L.T("Standard") : profile;
         }
 
         /// <summary>Profil wechseln: wie ein anderer Desktop – andere Einträge in allen Docks, gleiche Einstellungen.</summary>
@@ -376,12 +376,12 @@ namespace DockPilot
         /// <summary>Neues Profil: beginnt mit den Einträgen des aktuellen und wird gleich aktiv.</summary>
         private void NewProfile()
         {
-            string name = InputDialog.Ask(Ui.Get(TextId.NewProfileTitle), Ui.Get(TextId.NewProfilePrompt), "", delegate (string text)
+            string name = InputDialog.Ask(L.T("Neues Profil"), L.T("Name des Profils (z. B. Arbeit oder Privat):"), "", delegate (string text)
             {
                 string clean = Settings.CleanProfile(text);
-                if (clean.Length == 0 || clean != text) return Ui.Get(TextId.InvalidName);
-                if (clean.Equals("Standard", StringComparison.OrdinalIgnoreCase) || clean.Equals(Ui.Get(TextId.DefaultProfile), StringComparison.OrdinalIgnoreCase) || Directory.Exists(DockStore.DirectoryOf(clean)))
-                    return Ui.Get(TextId.ProfileExists);
+                if (clean.Length == 0 || clean != text) return L.T("Der Name enthält unzulässige Zeichen.");
+                if (clean.Equals("Standard", StringComparison.OrdinalIgnoreCase) || clean.Equals(L.T("Standard"), StringComparison.OrdinalIgnoreCase) || Directory.Exists(DockStore.DirectoryOf(clean)))
+                    return L.T("Ein Profil mit diesem Namen gibt es schon.");
                 return null;
             });
             if (name == null) return;
@@ -397,7 +397,7 @@ namespace DockPilot
             }
             catch (Exception ex)
             {
-                MessageBox.Show(Ui.Get(TextId.ProfileCreateFailed, ex.Message), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(L.F("Das Profil konnte nicht angelegt werden.\n\n{0}", ex.Message), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
             SwitchProfile(name);
@@ -408,12 +408,12 @@ namespace DockPilot
         {
             string profile = _settings.Profile;
             if (string.IsNullOrEmpty(profile)) return;
-            if (MessageBox.Show(Ui.Get(TextId.DeleteProfileAsk, profile),
+            if (MessageBox.Show(L.F("Das Profil „{0}“ mit seinen Einträgen löschen?\n\nDie Docks zeigen danach wieder das Profil „Standard“.", profile),
                     AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
             string dir = DockStore.DirectoryOf(profile);
             SwitchProfile("");
             if (Directory.Exists(dir) && !DockNative.Recycle(dir))
-                MessageBox.Show(Ui.Get(TextId.ProfileDeleteFailed, dir), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(L.F("Der Ordner des Profils konnte nicht gelöscht werden:\n{0}", dir), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         /// <summary>
@@ -463,9 +463,9 @@ namespace DockPilot
         {
             List<DockItem> list = new List<DockItem>();
             list.Add(new DockItem { Title = "Explorer", Command = "explorer.exe", Icon = Environment.ExpandEnvironmentVariables(@"%SystemRoot%\explorer.exe") });
-            list.Add(new DockItem { Title = Ui.Get(TextId.Documents), Command = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) });
+            list.Add(new DockItem { Title = L.T("Dokumente"), Command = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) });
             list.Add(new DockItem { Kind = ItemKind.Trennlinie });
-            list.Add(new DockItem { Title = Ui.Get(TextId.RecycleBin), Command = "::{645FF040-5081-101B-9F08-00AA002F954E}" });
+            list.Add(new DockItem { Title = L.T("Papierkorb"), Command = "::{645FF040-5081-101B-9F08-00AA002F954E}" });
             return list;
         }
 
@@ -500,16 +500,16 @@ namespace DockPilot
             {
                 RocketDockImport.Result r = RocketDockImport.Import(path, _settings);
                 _settings.Save();
-                string msg = Ui.Get(TextId.ImportedCounts, r.Programs, r.Menus, r.Separators) +
-                             (r.IconsCopied > 0 ? Ui.Get(TextId.ImportedIcons, r.IconsCopied) : "") + ".\n\n" +
-                             Ui.Get(TextId.ImportedAlso);
-                if (r.Notes.Count > 0) msg += "\n\n" + Ui.Get(TextId.NotesHeading) + "\n• " + string.Join("\n• ", r.Notes.ToArray());
+                string msg = L.F("Übernommen: {0} Programme, {1} Ordnermenüs und {2} Trennlinien", r.Programs, r.Menus, r.Separators) +
+                             (r.IconsCopied > 0 ? L.F(", {0} eigene Symbole", r.IconsCopied) : "") + ".\n\n" +
+                             L.T("Größen, Position, automatisches Ausblenden und das Tastenkürzel wurden ebenfalls übernommen. RocketDock bitte beenden und aus dem Autostart nehmen, sonst laufen beide Docks.");
+                if (r.Notes.Count > 0) msg += "\n\n" + L.T("Hinweise:") + "\n• " + string.Join("\n• ", r.Notes.ToArray());
                 MessageBox.Show(owner, msg, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return r.Items;
             }
             catch (Exception ex)
             {
-                MessageBox.Show(owner, Ui.Get(TextId.RocketDockFailed, ex.Message), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(owner, L.F("RocketDock konnte nicht übernommen werden.\n\n{0}", ex.Message), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return null;
             }
         }
@@ -524,7 +524,7 @@ namespace DockPilot
             if (current.Count > 0)
             {
                 DialogResult d = MessageBox.Show(owner,
-                    Ui.Get(TextId.ReplaceItemsAsk, current.Count),
+                    L.F("Das Dock enthält schon {0} Einträge.\n\n„Ja“ ersetzt sie durch die Einträge aus RocketDock, „Nein“ hängt die RocketDock-Einträge hinten an.\n\nVorhandene Einträge ersetzen?", current.Count),
                     AppInfo.Name, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
                 if (d == DialogResult.Cancel) return false;
                 append = d == DialogResult.No;
@@ -557,7 +557,7 @@ namespace DockPilot
             string file;
             using (OpenFileDialog dlg = new OpenFileDialog())
             {
-                dlg.Title = Ui.Get(TextId.RestoreBackup);
+                dlg.Title = L.T("Sicherung wiederherstellen");
                 dlg.Filter = Backup.Filter;
                 if (dlg.ShowDialog(owner) != DialogResult.OK) return false;
                 file = dlg.FileName;
@@ -568,7 +568,7 @@ namespace DockPilot
             try { content = Backup.Open(file); }
             catch (Exception ex)
             {
-                MessageBox.Show(owner, Ui.Get(TextId.BackupReadFailed, ex.Message), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(owner, L.F("Die Sicherung konnte nicht gelesen werden.\n\n{0}", ex.Message), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return false;
             }
             bool withAdmin, withHotkeys, withNetwork;
@@ -576,7 +576,7 @@ namespace DockPilot
             string err = Backup.Import(content, withAdmin, withHotkeys, withNetwork, _settings);
             if (err != null)
             {
-                MessageBox.Show(owner, Ui.Get(TextId.BackupRestoreFailed, err), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(owner, L.F("Die Sicherung konnte nicht wiederhergestellt werden.\n\n{0}", err), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return false;
             }
             // Die eingespielte Datei enthält schon die Zustände dieses PCs (Backup.ApplyLocal); zur Sicherheit noch einmal
@@ -595,8 +595,8 @@ namespace DockPilot
             try
             {
                 if (Process.GetProcessesByName("RocketDock").Length > 0)
-                    _tray.ShowBalloonTip(8000, Ui.Get(TextId.RocketDockRunningTitle),
-                        Ui.Get(TextId.RocketDockRunningText), ToolTipIcon.Warning);
+                    _tray.ShowBalloonTip(8000, L.T("RocketDock läuft noch"),
+                        L.T("Bitte RocketDock beenden und aus dem Autostart nehmen, sonst laufen zwei Docks gleichzeitig."), ToolTipIcon.Warning);
             }
             catch { }
         }
@@ -625,14 +625,14 @@ namespace DockPilot
             mb.Separator();
 
             // ---------- Einstellungen (kein Hauptfenster: fett wie ein Klick auf das Symbol) ----------
-            GlyphMenuItem settings = mb.Item(Ui.Get(TextId.SettingsMenu), MenuHelper.Settings, ShowSettings);
+            GlyphMenuItem settings = mb.Item(L.T("Einstellungen …"), MenuHelper.Settings, ShowSettings);
             settings.Font = new Font(mb.Menu.Font, FontStyle.Bold);
             items.Add(settings);
             mb.Separator();
 
             // ---------- Funktionen ----------
             GlyphMenuItem hide = null;
-            hide = mb.Item(Ui.Get(TextId.AutoHide), '\uE73F', delegate
+            hide = mb.Item(L.T("Automatisch ausblenden"), '\uE73F', delegate
             {
                 _settings.AutoHide = !_settings.AutoHide;
                 _settings.Save();
@@ -647,7 +647,7 @@ namespace DockPilot
             items.Add(hide);
 
             GlyphMenuItem lockItem = null;
-            lockItem = mb.Item(Ui.Get(TextId.LockItems), '\uE72E', delegate
+            lockItem = mb.Item(L.T("Einträge sperren"), '\uE72E', delegate
             {
                 _settings.Locked = !_settings.Locked;
                 _settings.Save();
@@ -659,7 +659,7 @@ namespace DockPilot
             items.Add(lockItem);
 
             // Profile: andere Einträge in allen Docks, gleiche Einstellungen
-            items.Add(mb.Submenu(Ui.Get(TextId.ProfileMenu, ProfileLabel(_settings.Profile).Replace("&", "&&")), '\uE77B', delegate (ToolStripItemCollection sub)
+            items.Add(mb.Submenu(L.F("Profil: {0}", ProfileLabel(_settings.Profile).Replace("&", "&&")), '\uE77B', delegate (ToolStripItemCollection sub)
             {
                 List<string> names = DockStore.Profiles();
                 names.Insert(0, "");
@@ -671,22 +671,22 @@ namespace DockPilot
                     sub.Add(entry);
                 }
                 sub.Add(new ToolStripSeparator());
-                sub.Add(mb.Item(Ui.Get(TextId.NewProfileMenu), '\uE710', delegate { NewProfile(); }));
-                GlyphMenuItem del = mb.Item(Ui.Get(TextId.DeleteProfileMenu), '\uE74D', delegate { DeleteProfile(); });
+                sub.Add(mb.Item(L.T("Neues Profil …"), '\uE710', delegate { NewProfile(); }));
+                GlyphMenuItem del = mb.Item(L.T("Dieses Profil löschen …"), '\uE74D', delegate { DeleteProfile(); });
                 del.Enabled = _settings.Profile.Length > 0;
                 sub.Add(del);
             }));
-            items.Add(mb.Item(Ui.Get(TextId.ImportRocketDockMenu), '\uE8B5', delegate { ImportInteractive(VisibleForm); }));
-            items.Add(mb.Item(Ui.Get(TextId.OpenDataFolder), MenuHelper.Folder, delegate { Shell.Open(Settings.DataDirectory, "", ""); }));
+            items.Add(mb.Item(L.T("RocketDock übernehmen …"), '\uE8B5', delegate { ImportInteractive(VisibleForm); }));
+            items.Add(mb.Item(L.T("Datenordner öffnen"), MenuHelper.Folder, delegate { Shell.Open(Settings.DataDirectory, "", ""); }));
             mb.Separator();
 
             // ---------- Programm-Schalter ----------
             GlyphMenuItem auto = null;
-            auto = mb.Item(Ui.Get(TextId.StartWithWindows), MenuHelper.Startup, delegate
+            auto = mb.Item(L.T("Mit Windows starten"), MenuHelper.Startup, delegate
             {
                 if (Demo.Active) return;
                 if (!Autostart.Set(!Autostart.IsEnabled))
-                    MessageBox.Show(Ui.Get(TextId.AutostartFailed), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(L.T("Der Autostart konnte nicht geändert werden."), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 auto.ToggleOn = Autostart.IsEnabled;
                 _trayMenu.Invalidate();
             });
@@ -697,13 +697,13 @@ namespace DockPilot
             // ---------- Update (nur bei neuer Version), Info, Beenden ----------
             if (update != null)
             {
-                GlyphMenuItem upd = mb.Item(Ui.Get(TextId.InstallUpdateMenu, AppInfo.ShortVersion(update.Version)), MenuHelper.Download,
+                GlyphMenuItem upd = mb.Item(L.F("Update auf {0} installieren …", AppInfo.ShortVersion(update.Version)), MenuHelper.Download,
                     delegate { Updater.InstallInteractive(VisibleForm, _invoker, null); });
                 upd.Font = new Font(mb.Menu.Font, FontStyle.Bold);
                 items.Add(upd);
             }
-            items.Add(mb.Item(Ui.Get(TextId.AboutMenu), MenuHelper.Info, delegate { AboutDialog.ShowFor(VisibleForm); }));
-            items.Add(mb.Item(Ui.Get(TextId.Exit), MenuHelper.Power, ExitApp));
+            items.Add(mb.Item(L.T("Info über Dock Pilot"), MenuHelper.Info, delegate { AboutDialog.ShowFor(VisibleForm); }));
+            items.Add(mb.Item(L.T("Beenden"), MenuHelper.Power, ExitApp));
             mb.End();
         }
 
@@ -712,7 +712,7 @@ namespace DockPilot
         {
             int count = 0;
             foreach (DockItem it in _dock.Items) if (!it.IsSeparator) count++;
-            header.Status = (_settings.AutoHide ? Ui.Get(TextId.StatusAutoHide) : Ui.Get(TextId.StatusAlwaysVisible)) + " · " + Ui.Items(count);
+            header.Status = (_settings.AutoHide ? L.T("Blendet sich aus") : L.T("Immer sichtbar")) + " · " + L.Items(count);
             header.StatusColor = MenuHeader.StatusActive;
             header.Size = header.GetPreferredSize(Size.Empty);
         }
@@ -737,8 +737,8 @@ namespace DockPilot
             if (r == null || r.Version == _notifiedVersion) return;
             _notifiedVersion = r.Version;
             _balloonIsUpdate = true;
-            _tray.ShowBalloonTip(10000, Ui.Get(TextId.UpdateAvailableTitle, AppInfo.ShortVersion(r.Version)),
-                Ui.Get(TextId.UpdateAvailableText, AppInfo.DisplayVersion), ToolTipIcon.Info);
+            _tray.ShowBalloonTip(10000, L.F("Dock Pilot {0} ist verfügbar", AppInfo.ShortVersion(r.Version)),
+                L.F("Installiert ist {0}. Klicken, um jetzt zu aktualisieren.", AppInfo.DisplayVersion), ToolTipIcon.Info);
         }
 
         private void ShowSettings()
@@ -755,9 +755,9 @@ namespace DockPilot
                     _dock.ApplySettings();
                     SyncDocks(null);
                     // Sprache geändert: Einstellungsfenster in der neuen Sprache neu öffnen (gleiche Seite und Lage)
-                    UiLanguage language = Ui.ResolveLanguage(_settings.Language);
-                    if (Ui.Language == language) return;
-                    Ui.Language = language;
+                    L.Language language = L.Resolve(_settings.Language);
+                    if (L.Current == language) return;
+                    L.Set(_settings.Language);
                     SettingsForm saved = (SettingsForm)sender;
                     int page = saved.CurrentPage;
                     Point position = saved.Location;

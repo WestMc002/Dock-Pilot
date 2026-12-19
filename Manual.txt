@@ -178,10 +178,13 @@ Scroll longer pages with the mouse wheel.
   videos), bring running programs to front, lock items, animations (off,
   fast, normal, slow), shortcut to show and hide
 - General, with four cards:
-  General: language Automatic (from the Windows display language: German on
-  a German Windows, otherwise English), Deutsch or English. Takes effect right
+  General: language Automatic (from the Windows display language; if Dock
+  Pilot does not have it, English), Deutsch or English. Takes effect right
   after "Save". The manual opens in German (Anleitung.txt) or in English
   (Manual.txt). The error log stays in German.
+  More languages for the interface are possible if someone contributes a
+  translation (please open an issue on GitHub); missing texts then appear in
+  English.
   Startup and background: start with Windows. Dock Pilot always starts with
   Windows with normal rights. If it still finds the task "Dock Pilot" of an
   earlier version (start with administrator rights), it offers to remove it.

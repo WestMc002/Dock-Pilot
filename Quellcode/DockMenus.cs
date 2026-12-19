@@ -343,7 +343,7 @@ namespace DockPilot
             }
             catch (Exception ex)
             {
-                GlyphMenuItem err = Item(Ui.Get(TextId.FolderUnreachable), MenuHelper.Warning, null);
+                GlyphMenuItem err = Item(L.T("Ordner nicht erreichbar"), MenuHelper.Warning, null);
                 err.Enabled = false;
                 err.ToolTipText = ex.Message;
                 items.Add(err);
@@ -354,7 +354,7 @@ namespace DockPilot
             // „Ordner öffnen“ oben (Einstellung), in jedem Untermenü für seinen Ordner
             if (_openTop && !openEntry)
             {
-                items.Add(Item(Ui.Get(TextId.OpenFolder), MenuHelper.Folder, delegate { Shell.Open(folder, "", ""); }));
+                items.Add(Item(L.T("Ordner öffnen"), MenuHelper.Folder, delegate { Shell.Open(folder, "", ""); }));
                 items.Add(new ToolStripSeparator());
             }
 
@@ -403,14 +403,14 @@ namespace DockPilot
 
             if (all.Count == 0)
             {
-                GlyphMenuItem empty = Item(Ui.Get(TextId.EmptyFolder), '\0', null);
+                GlyphMenuItem empty = Item(L.T("(leer)"), '\0', null);
                 empty.Enabled = false;
                 items.Add(empty);
             }
             if (openEntry)
             {
                 items.Add(new ToolStripSeparator());
-                items.Add(Item(Ui.Get(TextId.OpenFolder), MenuHelper.Folder, delegate { Shell.Open(folder, "", ""); }));
+                items.Add(Item(L.T("Ordner öffnen"), MenuHelper.Folder, delegate { Shell.Open(folder, "", ""); }));
             }
             LoadIconsLater(pending, iconSize);
         }
@@ -761,7 +761,7 @@ namespace DockPilot
                 }
                 else if (dir)
                 {
-                    if (MessageBox.Show(Ui.Get(TextId.RecycleFolder, DisplayName(path)),
+                    if (MessageBox.Show(L.F("Den Ordner „{0}“ mit seinem ganzen Inhalt in den Papierkorb legen?", DisplayName(path)),
                             AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                         continue;
                 }
@@ -1162,7 +1162,7 @@ namespace DockPilot
         public static string Start(string command, string arguments, string workingDirectory, int showCmd, bool asAdmin)
         {
             string cmd = IconLoader.Expand(command);
-            if (cmd.Length == 0) return Ui.Get(TextId.NoTarget);
+            if (cmd.Length == 0) return L.T("Es ist kein Ziel eingetragen.");
             try
             {
                 ProcessStartInfo psi;
@@ -1189,7 +1189,7 @@ namespace DockPilot
             catch (System.ComponentModel.Win32Exception ex)
             {
                 if (ex.NativeErrorCode == 1223) return null; // Windows-Nachfrage (Administrator) abgebrochen
-                if (ex.NativeErrorCode == 2 || ex.NativeErrorCode == 3) return Ui.Get(TextId.TargetNotFound, cmd);
+                if (ex.NativeErrorCode == 2 || ex.NativeErrorCode == 3) return L.F("Das Ziel wurde nicht gefunden:\n{0}", cmd);
                 return ex.Message;
             }
             catch (Exception ex)

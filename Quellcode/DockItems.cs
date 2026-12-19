@@ -42,7 +42,7 @@ namespace DockPilot
             if (index < 0 || index >= _items.Count) return;
             DockItem it = _items[index];
             if (!it.IsSeparator &&
-                MessageBox.Show(Ui.Get(TextId.RemoveFromDock, it.Title), AppInfo.Name,
+                MessageBox.Show(L.F("„{0}“ aus dem Dock entfernen?\n\nDas Programm selbst bleibt installiert.", it.Title), AppInfo.Name,
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
                 return;
             Dictionary<Slot, float> glide = GlideSnapshot();
@@ -86,8 +86,8 @@ namespace DockPilot
             {
                 using (OpenFileDialog dlg = new OpenFileDialog())
                 {
-                    dlg.Title = Ui.Get(TextId.AddProgramTitle);
-                    dlg.Filter = Ui.Get(TextId.AddProgramFilter);
+                    dlg.Title = L.T("Programm oder Datei zum Dock hinzufügen");
+                    dlg.Filter = L.T("Programme und Verknüpfungen|*.exe;*.lnk;*.bat;*.cmd;*.url;*.msc|Alle Dateien|*.*");
                     dlg.Multiselect = true;
                     dlg.DereferenceLinks = false;
                     if (dlg.ShowDialog() != DialogResult.OK) return;
@@ -102,7 +102,7 @@ namespace DockPilot
             _menuOpen = true;
             try
             {
-                string folder = FolderPicker.Pick(null, Ui.Get(TextId.ChooseMenuFolder), null);
+                string folder = FolderPicker.Pick(null, L.T("Ordner für das Ordnermenü wählen"), null);
                 if (string.IsNullOrEmpty(folder)) return;
                 DockItem it = new DockItem();
                 it.Kind = ItemKind.Ordnermenue;

@@ -36,7 +36,7 @@ The program interface is available in German and English (automatically from the
 - **Import from RocketDock:** entries, separators, folder menus, custom icons, sizes, position, auto-hide and hotkey from RocketDock's `Settings.ini`
 - **Backup:** save entries, settings and icons to one file and restore them, e.g. on a second PC
 - **Updates:** checks GitHub for a new version shortly after every start (and every 6 hours while running) and updates itself with one click – or automatically without asking, if you switch on "Update automatically" (off by default); settings are kept. Updates are signed by the publisher; Dock Pilot only installs packages with a valid signature; files are replaced in one step, and an interrupted update can be rolled back to the previous version
-- **German and English:** language automatically from Windows or chosen in the settings; manual in both languages (`Anleitung.txt`, `Manual.txt`)
+- **German and English:** language automatically from Windows or chosen in the settings; manual in both languages (`Anleitung.txt`, `Manual.txt`). More interface languages are welcome as a contribution (issue)
 - **No installation:** extract and start – settings are stored in `%LOCALAPPDATA%\Dock Pilot`
 The full manual is in [Manual.txt](Manual.txt) (German: [Anleitung.txt](Anleitung.txt)).
 

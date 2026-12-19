@@ -146,7 +146,7 @@ namespace DockPilot
             using (Graphics g = CreateGraphics()) _sc = g.DpiX / 96f;
 
             AutoScaleMode = AutoScaleMode.None;
-            Text = Ui.Get(TextId.SettingsTitle);
+            Text = L.T("Dock Pilot – Einstellungen");
             Icon = icon;
             FormBorderStyle = FormBorderStyle.Sizable;
             SizeGripStyle = SizeGripStyle.Hide;
@@ -286,8 +286,8 @@ namespace DockPilot
             show = show && r != null;
             if (show)
             {
-                _bar.Text = Ui.Get(TextId.NewVersionShort, AppInfo.ShortVersion(r.Version));
-                _bar.Detail = Ui.Get(TextId.InstalledIs, AppInfo.DisplayVersion);
+                _bar.Text = L.F("Neue Version {0}", AppInfo.ShortVersion(r.Version));
+                _bar.Detail = L.F("Installiert ist {0}", AppInfo.DisplayVersion);
                 _bar.Invalidate();
             }
             if (show == _barShown) return;
@@ -367,7 +367,7 @@ namespace DockPilot
             _autoInstall.Checked = !Demo.Active && _edit.AutoInstall;
             SyncAutoInstall();
             _anim.SelectedIndex = _edit.Animate ? 1 + Math.Max(0, Math.Min(2, _edit.AnimSpeed)) : 0;
-            _language.SelectedIndex = _edit.Language == UiLanguage.DE ? 1 : _edit.Language == UiLanguage.EN ? 2 : 0;
+            _language.SelectedIndex = LanguageIndex(_edit.Language);
             _menuFont.Value = _edit.MenuFontSize;
             _menuIcon.Value = _edit.MenuIconSize;
             _menuRows.SelectedIndex = Math.Max(0, Math.Min(2, _edit.MenuRowSpacing));
@@ -546,7 +546,7 @@ namespace DockPilot
             _edit.Animate = _anim.SelectedIndex > 0;
             _edit.UpdateCheck = _updateCheck.Checked;
             _edit.AutoInstall = _autoInstall.Checked;
-            _edit.Language = _language.SelectedIndex == 1 ? UiLanguage.DE : _language.SelectedIndex == 2 ? UiLanguage.EN : UiLanguage.Auto;
+            _edit.Language = LanguageSetting(_language.SelectedIndex);
             if (_anim.SelectedIndex > 0) _edit.AnimSpeed = _anim.SelectedIndex - 1;
             _edit.MenuFontSize = _menuFont.Value;
             _edit.MenuIconSize = _menuIcon.Value;
@@ -599,7 +599,7 @@ namespace DockPilot
             // erst prüfen, dann speichern – bei einem Fehler bleibt das Fenster offen
             if (_hotkey.Key > 0 && TestHotkey != null && !TestHotkey(_hotkey.Modifiers, _hotkey.Key))
             {
-                ShowStatus(Ui.Get(TextId.HotkeyInUse), false);
+                ShowStatus(L.T("Das Tastenkürzel nutzt schon ein anderes Programm."), false);
                 return;
             }
             ReadValues();
@@ -622,7 +622,7 @@ namespace DockPilot
             if (autoChanged && autoWanted != Autostart.IsEnabled && !Autostart.Set(autoWanted))
             {
                 if (Saved != null) Saved(this, EventArgs.Empty);
-                ShowStatus(Ui.Get(TextId.AutostartFailed), false);
+                ShowStatus(L.T("Der Autostart konnte nicht geändert werden."), false);
                 return;
             }
             // Seite auf den gespeicherten Stand bringen (auch Schalter, die inzwischen im Tray-Menü umgestellt wurden)
@@ -635,7 +635,7 @@ namespace DockPilot
             _baseline = Snapshot();
             if (Saved != null) Saved(this, EventArgs.Empty);
             // Fenster bleibt offen (wie Monitor Dimmer), kurze Bestätigung in Grün
-            ShowStatus(Ui.Get(TextId.Saved), true);
+            ShowStatus(L.T("Einstellungen gespeichert."), true);
         }
     }
 }
