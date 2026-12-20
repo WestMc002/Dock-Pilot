@@ -145,6 +145,12 @@ beendet "Beenden" Dock Pilot (bei ungespeicherten Änderungen mit Rückfrage).
 Jede Einstellung ist eine Zeile: links der Name, darunter grau eine kurze
 Erklärung, rechts der Schalter bzw. die Auswahl; ein Klick auf den Namen
 schaltet einen Schalter um. Längere Seiten blättert man mit dem Mausrad.
+Das Fenster lässt sich größer ziehen und maximieren: Die Seiten werden höher,
+die Karten bis zu einer Höchstbreite breiter. Dock Pilot merkt sich die Größe
+und öffnet das Fenster mittig auf dem Bildschirm, auf dem es zuletzt war
+(nur auf diesem PC, nicht in Sicherungen). Auch die Vorschau beim
+Wiederherstellen einer Sicherung lässt sich größer ziehen, sie öffnet aber
+immer in der Ausgangsgröße.
 - Position: Bildschirm, Rand (oben, unten, links, rechts), Abstand, Zentrierung
   (-100 % bis 100 %), immer im Vordergrund oder Fenster dürfen das Dock
   überdecken (dann holt die Maus es auf Wunsch nach vorne)
@@ -184,7 +190,7 @@ schaltet einen Schalter um. Längere Seiten blättert man mit dem Mausrad.
   (Spiele, Videos), laufende Programme nach vorne holen, Einträge sperren,
   Animationen (aus, schnell, normal, langsam), Tastenkürzel zum Ein- und
   Ausblenden
-- Allgemein, mit vier Karten:
+- Allgemein, mit fünf Karten:
   Allgemein: Sprache Automatisch (nach der Anzeigesprache von Windows; gibt
   es sie in Dock Pilot nicht, Englisch), Deutsch oder English. Gilt nach
   "Speichern" sofort. Die Anleitung öffnet sich auf Deutsch (Anleitung.txt)
@@ -198,6 +204,8 @@ schaltet einen Schalter um. Längere Seiten blättert man mit dem Mausrad.
   entfernen. Der Schalter steht auch im Tray-Menü und gilt dort sofort;
   "Speichern" übernimmt ihn nur, wenn er auf der Seite umgeschaltet wurde
   (ebenso "Automatisch ausblenden" und "Einträge sperren").
+  Fenster: "Fensterposition merken" (Standard aus: das Fenster öffnet mittig)
+  und "Standardgröße wiederherstellen". Beides gilt sofort, ohne "Speichern".
   Updates: "Automatisch prüfen" und "Automatisch aktualisieren" (siehe
   "Updates").
   Sichern und Wiederherstellen: Dock und Einstellungen sichern, Sicherung

@@ -126,7 +126,7 @@ namespace DockPilot
                 { L.T("Entwickler"), "Günther Schoder" },
                 { L.T("Erstellt"), built },
                 { L.T("Farbschema"), L.F("{0} (folgt Windows)", dark ? L.T("dunkel") : L.T("hell")) },
-                { L.T("Rechte"), !Demo.Active && Autostart.IsElevated ? L.T("Administrator") : L.T("Standard") },
+                { L.T("Rechte"), !Demo.Active && Autostart.IsElevated ? L.T("Administrator") : L.T("Standardbenutzer") },
                 { L.T("Programm"), Demo.Active ? Demo.ProgramPath : AppInfo.ExeDirectory }
             };
             int rowCount = rows.GetLength(0);

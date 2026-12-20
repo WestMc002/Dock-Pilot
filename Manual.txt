@@ -141,6 +141,11 @@ it, "Exit" closes Dock Pilot (asking first if there are unsaved changes).
 Every setting is a row: the name on the left, a short gray explanation below
 it, the switch or choice on the right; clicking the name toggles a switch.
 Scroll longer pages with the mouse wheel.
+The window can be resized and maximized: the pages get taller, the cards wider
+up to a maximum width. Dock Pilot remembers the size and opens the window
+centered on the screen where it was last (only on this PC, not in backups).
+The preview when restoring a backup can be resized as well, but it always
+opens in its original size.
 - Position: screen, edge (top, bottom, left, right), distance, centering
   (-100 % to 100 %), always on top or windows may cover the dock (then the
   mouse brings it to the front if desired)
@@ -177,7 +182,7 @@ Scroll longer pages with the mouse wheel.
 - Behavior: hide automatically (with delay), hide during full screen (games,
   videos), bring running programs to front, lock items, animations (off,
   fast, normal, slow), shortcut to show and hide
-- General, with four cards:
+- General, with five cards:
   General: language Automatic (from the Windows display language; if Dock
   Pilot does not have it, English), Deutsch or English. Takes effect right
   after "Save". The manual opens in German (Anleitung.txt) or in English
@@ -191,6 +196,9 @@ Scroll longer pages with the mouse wheel.
   The switch is also in the tray menu, where it applies immediately; "Save"
   only takes it over if it was switched on the page (likewise "Hide
   automatically" and "Lock items").
+  Window: "Remember window position" (default off: the window opens
+  centered) and "Restore default size". Both apply immediately, without
+  "Save".
   Updates: "Check automatically" and "Update automatically" (see "Updates").
   Backup and restore: back up dock and settings, restore a backup (both also
   under "Tools"), import from RocketDock, open the data folder.

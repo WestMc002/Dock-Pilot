@@ -39,7 +39,7 @@ namespace DockPilot
             Text = L.T("Sicherung wiederherstellen");
             FormBorderStyle = FormBorderStyle.Sizable;
             SizeGripStyle = SizeGripStyle.Hide;
-            MaximizeBox = false;
+            MaximizeBox = true;  // Dialog mit Liste: veränderbar, öffnet immer in der Standardgröße (nichts gemerkt)
             MinimizeBox = false;
             ShowInTaskbar = true; // das Dock selbst hat keinen Eintrag in der Taskleiste
             StartPosition = FormStartPosition.CenterScreen;
@@ -140,6 +140,19 @@ namespace DockPilot
             ActiveControl = cancel; // riskante Rückfrage: Vorauswahl „Abbrechen“
             ClientSize = new Size(w, y + S(34) + S(22));
             KeyPreview = true;
+
+            // Beim Vergrößern wächst die Liste; Kopf oben, Schalter, Hinweis und Knöpfe bleiben unten
+            // (Anker erst hier, wenn die Standardgröße steht)
+            head.Anchor = sub.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            card.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            foreach (Control c in Controls)
+            {
+                if (c == head || c == sub || c == card) continue;
+                c.Anchor = c is ToggleSwitch || c is ModernButton
+                    ? AnchorStyles.Bottom | AnchorStyles.Right
+                    : AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            }
+            list.Resize += delegate { list.Invalidate(); }; // Zeilen neu zeichnen (Hervorhebungen rechtsbündig)
         }
 
         private Label MakeLabel(string text, Font font, Color color)
@@ -225,24 +238,11 @@ namespace DockPilot
             try { NativeMethods.UseDarkTitleBar(Handle, _p.Dark); } catch { }
         }
 
-        // feste Größe mit normalem Fensterrahmen (globale Vorgabe „Fensterrahmen“)
+        // veränderbar ab 1.104 („Design › Veränderbare Fenster“, Dialog mit Liste): Standardgröße ist die Mindestgröße
         protected override void OnLoad(EventArgs e)
         {
             base.OnLoad(e);
             MinimumSize = Size;
-            MaximumSize = Size;
-        }
-
-        private const int WM_NCHITTEST = 0x0084, HTCLIENT = 1, HTLEFT = 10, HTBOTTOMRIGHT = 17;
-
-        protected override void WndProc(ref Message m)
-        {
-            base.WndProc(ref m);
-            if (m.Msg == WM_NCHITTEST)
-            {
-                int hit = m.Result.ToInt32();
-                if (hit >= HTLEFT && hit <= HTBOTTOMRIGHT) m.Result = (IntPtr)HTCLIENT;
-            }
         }
 
         protected override void Dispose(bool disposing)

@@ -115,7 +115,6 @@ namespace DockPilot
         private int _navSpace;                    // Platz, den die Navigation links belegt (230 bzw. 68 × Skalierung)
         private readonly Timer _navTimer = new Timer { Interval = 400 };
         private readonly Timer _navHover = new Timer { Interval = 400 }; // nicht angepinnt: Maus kurz auf der Navigation → ausklappen
-        private Control[] _content;               // rechts der Navigation, wird beim Anpinnen verschoben
         private PageHost[] _pages;
         private Stepper _labelSize;
         private ToggleSwitch _labelBold;
@@ -137,6 +136,13 @@ namespace DockPilot
         private PictureBox _logo;
         private UpdateBar _bar;
         private bool _barShown;
+        private Size _nc;                         // Rahmen und Titelleiste (Size − ClientSize im normalen Zustand)
+        private WindowMemory _memory;             // gemerkte Größe und Bildschirm (null im Screenshot-Modus)
+        private bool _memoryReady;                // erst nach dem Anzeigen speichern
+        private bool _lastMaximized;              // Zustand vor dem Minimieren
+        private readonly Timer _memoryTimer = new Timer { Interval = 1000 };
+        private Card _effectsCard;                // füllt die Seite „Effekte“ (wächst mit dem Fenster)
+        private ToggleSwitch _rememberPos;
         private readonly EventHandler _onUpdateChanged;
 
         public SettingsForm(Settings settings, Icon icon)
@@ -150,18 +156,21 @@ namespace DockPilot
             Icon = icon;
             FormBorderStyle = FormBorderStyle.Sizable;
             SizeGripStyle = SizeGripStyle.Hide;
-            MaximizeBox = false;
+            MaximizeBox = true;                   // veränderbar („Design › Veränderbare Fenster“), Größe in Fenster.ini
             StartPosition = FormStartPosition.CenterScreen;
             _navSpace = settings.NavPinned ? S(NavFull) : S(NavCompact);
             _rowF = RowFactor();
             _pageH = PageHeight();
-            // Höhe: Kopf, Seite und Knopf-/Fußbereich
-            ClientSize = new Size(_navSpace + S(28) + S(ContentW) + S(28), S(234) + _pageH);
+            // Standardgröße: Kopf, Seite und Knopf-/Fußbereich
+            ClientSize = DefaultClient();
+            _nc = Size - ClientSize;
             Font = Theme.UiFont(13.5f * _sc, FontStyle.Regular);
             KeyPreview = true;
             DoubleBuffered = true;
 
             BuildUi(icon);
+            UpdateMinimumSize();
+            _memoryTimer.Tick += delegate { _memoryTimer.Stop(); SaveMemory(); };
             LoadValues(true);
             _baseline = Snapshot();
             _liveSnap = _baseline;
@@ -274,11 +283,13 @@ namespace DockPilot
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             _liveTimer.Stop();
+            _memoryTimer.Stop();
             if (Live != null) Live(null); // nicht Gespeichertes verwerfen
             base.OnFormClosed(e);
         }
 
         private const int NavFull = 230, NavCompact = 68, ContentW = 580;
+        private const int MaxContentW = 860;      // breiter werden die Karten nicht, darüber steht der Inhalt mittig
 
         private void ShowUpdateBar(bool show)
         {
@@ -291,21 +302,183 @@ namespace DockPilot
                 _bar.Invalidate();
             }
             if (show == _barShown) return;
+            // Das Fenster wird um die Leiste größer bzw. wieder kleiner (maximiert: die Seiten werden kürzer);
+            // gemerkt wird die Größe ohne Leiste
             int d = S(64) * (show ? 1 : -1);
-            foreach (Control c in Controls)
-                if (c != _bar && c.Dock == DockStyle.None && c.Top >= S(80)) c.Top += d;
-            bool fixedSize = MinimumSize != Size.Empty;
-            MinimumSize = Size.Empty;
-            MaximumSize = Size.Empty;
-            ClientSize = new Size(ClientSize.Width, ClientSize.Height + d);
-            if (fixedSize) { MinimumSize = Size; MaximumSize = Size; }
-            if (IsHandleCreated)
-            {
-                Rectangle work = Screen.FromControl(this).WorkingArea;
-                if (Bottom > work.Bottom) Top = Math.Max(work.Top, work.Bottom - Height);
-            }
-            _bar.Visible = show;
             _barShown = show;
+            _bar.Visible = show;
+            MinimumSize = Size.Empty;
+            if (WindowState == FormWindowState.Normal)
+            {
+                ClientSize = new Size(ClientSize.Width, ClientSize.Height + d);
+                if (IsHandleCreated)
+                {
+                    Rectangle work = Screen.FromControl(this).WorkingArea;
+                    if (Bottom > work.Bottom) Top = Math.Max(work.Top, work.Bottom - Height);
+                }
+            }
+            UpdateMinimumSize();
+            LayoutContent();
+        }
+
+        // ------------------------------------------------------------------ Fenstergröße
+
+        /// <summary>Standardgröße (Innenmaß) bei der aktuellen Navigation, ohne Hinweisleiste.</summary>
+        private Size DefaultClient()
+        {
+            return new Size(_navSpace + S(28) + S(ContentW) + S(28), S(234) + _pageH);
+        }
+
+        /// <summary>Mindestgröße: Karten in der Ausgangsbreite, Seiten mindestens 432 hoch (sonst wird die Navigation eng).</summary>
+        private void UpdateMinimumSize()
+        {
+            Size min = new Size(_navSpace + S(28) + S(ContentW) + S(28), S(234) + S(432) + (_barShown ? S(64) : 0)) + _nc;
+            try
+            {
+                Rectangle work = Screen.FromPoint(IsHandleCreated ? Location : Cursor.Position).WorkingArea;
+                min = new Size(Math.Min(min.Width, work.Width), Math.Min(min.Height, work.Height));
+            }
+            catch { }
+            MinimumSize = min;
+        }
+
+        /// <summary>
+        /// Inhalt an die Fenstergröße anpassen: Seiten füllen die Höhe (längere Seiten mit Bildlaufleiste), die Karten
+        /// wachsen bis MaxContentW in der Breite mit (Bedienelemente bleiben rechtsbündig), darüber steht der Inhalt mittig.
+        /// </summary>
+        private void LayoutContent()
+        {
+            if (_pages == null || _nav == null || _btnSave == null || WindowState == FormWindowState.Minimized) return;
+            int barH = _barShown ? S(64) : 0;
+            int top = S(88) + barH;
+            int pageH = Math.Max(S(120), ClientSize.Height - S(234) - barH);
+            int avail = ClientSize.Width - _navSpace - 2 * S(28);
+            int colW = Math.Max(S(ContentW), Math.Min(avail, S(MaxContentW)));
+            int x = _navSpace + S(28) + Math.Max(0, (avail - colW) / 2);
+            int margin = Math.Max(S(24), SystemInformation.VerticalScrollBarWidth + S(4));
+            SuspendLayout();
+            foreach (PageHost page in _pages)
+            {
+                page.SuspendLayout();
+                page.Bounds = new Rectangle(x, top, colW + margin, pageH);
+                foreach (Control c in page.Controls)
+                    if (c is Card) c.Width = colW;
+                if (_effectsCard != null && _effectsCard.Parent == page) _effectsCard.Height = pageH;
+                page.ResumeLayout();
+            }
+            int by = top + pageH + S(24);
+            int right = x + colW;
+            _btnSave.Bounds = new Rectangle(right - S(120), by, S(120), S(34));
+            _btnCancel.Bounds = new Rectangle(_btnSave.Left - S(10) - S(120), by, S(120), S(34));
+            _error.Bounds = new Rectangle(x, by, Math.Max(S(40), _btnCancel.Left - S(12) - x), S(34));
+            _bar.Bounds = new Rectangle(S(24), S(84), ClientSize.Width - S(48), S(52));
+            bool open = _original.NavPinned || _navOpen;
+            _nav.SetBounds(0, top, open ? S(NavFull) : S(NavCompact), ClientSize.Height - S(64) - top);
+            ResumeLayout();
+        }
+
+        /// <summary>
+        /// Gemerkte Größe anwenden (vor dem Anzeigen): mittig auf dem Bildschirm vom letzten Schließen, sonst auf dem
+        /// Bildschirm mit dem Mauszeiger; mit „Fensterposition merken“ an der gemerkten Stelle. Immer auf den
+        /// Arbeitsbereich und die Mindestgröße begrenzt. Der Screenshot-Modus nimmt die Standardgröße.
+        /// </summary>
+        private void ApplyMemory()
+        {
+            if (Demo.Active) return;
+            _memory = WindowMemory.Load();
+            if (_rememberPos != null) _rememberPos.Checked = _memory.RememberPosition;
+            Screen target = null;
+            foreach (Screen s in Screen.AllScreens)
+                if (_memory.Screen.Length > 0 && string.Equals(s.DeviceName, _memory.Screen, StringComparison.OrdinalIgnoreCase)) target = s;
+            if (target == null) target = Screen.FromPoint(Cursor.Position);
+            Rectangle work = target.WorkingArea;
+            Size client = _memory.Width > 0 && _memory.Height > 0 ? new Size(S(_memory.Width), S(_memory.Height)) : DefaultClient();
+            client.Height += _barShown ? S(64) : 0;
+            int w = Math.Min(Math.Max(client.Width + _nc.Width, MinimumSize.Width), work.Width);
+            int h = Math.Min(Math.Max(client.Height + _nc.Height, MinimumSize.Height), work.Height);
+            Point loc = new Point(work.Left + (work.Width - w) / 2, work.Top + (work.Height - h) / 2);
+            if (_memory.RememberPosition && _memory.HasPosition)
+            {
+                Rectangle wanted = new Rectangle(_memory.X, _memory.Y, w, h);
+                foreach (Screen s in Screen.AllScreens)
+                {
+                    Rectangle a = s.WorkingArea;
+                    if (!a.IntersectsWith(wanted)) continue;
+                    loc = new Point(Math.Max(a.Left, Math.Min(_memory.X, a.Right - w)), Math.Max(a.Top, Math.Min(_memory.Y, a.Bottom - h)));
+                    break;
+                }
+            }
+            StartPosition = FormStartPosition.Manual;
+            Bounds = new Rectangle(loc, new Size(w, h));
+            if (_memory.Maximized) WindowState = FormWindowState.Maximized;
+            _lastMaximized = _memory.Maximized;
+        }
+
+        /// <summary>Größe (ohne Skalierung und ohne Hinweisleiste), Maximiert und Bildschirm in Fenster.ini schreiben.</summary>
+        private void SaveMemory()
+        {
+            if (_memory == null || !_memoryReady || !IsHandleCreated) return;
+            try
+            {
+                bool normal = WindowState == FormWindowState.Normal;
+                Rectangle r = normal ? Bounds : RestoreBounds;
+                int barH = _barShown ? S(64) : 0;
+                _memory.Width = (int)Math.Round((r.Width - _nc.Width) / _sc);
+                _memory.Height = (int)Math.Round((r.Height - _nc.Height - barH) / _sc);
+                _memory.Maximized = WindowState == FormWindowState.Maximized || (WindowState == FormWindowState.Minimized && _lastMaximized);
+                _memory.Screen = (normal ? Screen.FromRectangle(r) : Screen.FromControl(this)).DeviceName;
+                if (_memory.RememberPosition)
+                {
+                    _memory.X = r.X;
+                    _memory.Y = r.Y;
+                    _memory.HasPosition = true;
+                }
+                _memory.Save();
+            }
+            catch { }
+        }
+
+        /// <summary>Karte „Fenster“: wieder Standardgröße, mittig auf dem aktuellen Bildschirm (sofort gespeichert).</summary>
+        private void RestoreDefaultSize()
+        {
+            WindowState = FormWindowState.Normal;
+            Rectangle work = Screen.FromControl(this).WorkingArea;
+            Size client = DefaultClient();
+            client.Height += _barShown ? S(64) : 0;
+            int w = Math.Min(client.Width + _nc.Width, work.Width);
+            int h = Math.Min(client.Height + _nc.Height, work.Height);
+            Bounds = new Rectangle(work.Left + (work.Width - w) / 2, work.Top + (work.Height - h) / 2, w, h);
+            SaveMemory();
+        }
+
+        /// <summary>Karte „Fenster“: Schalter „Fensterposition merken“ (sofort gespeichert, keine ungespeicherte Änderung).</summary>
+        private void SetRememberPosition(bool on)
+        {
+            if (_memory == null || _memory.RememberPosition == on) return;
+            _memory.RememberPosition = on;
+            if (!on) _memory.HasPosition = false;
+            SaveMemory();
+        }
+
+        private void RestartMemoryTimer()
+        {
+            if (!_memoryReady) return;
+            _memoryTimer.Stop();
+            _memoryTimer.Start();
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            if (WindowState != FormWindowState.Minimized) _lastMaximized = WindowState == FormWindowState.Maximized;
+            LayoutContent();
+            RestartMemoryTimer();
+        }
+
+        protected override void OnLocationChanged(EventArgs e)
+        {
+            base.OnLocationChanged(e);
+            RestartMemoryTimer();
         }
 
         // ------------------------------------------------------------------ Werte
@@ -434,24 +607,22 @@ namespace DockPilot
             int space = pinned ? S(NavFull) : S(NavCompact);
             if (space != _navSpace)
             {
+                // angepinnt wird das Fenster um die Navigation breiter (maximiert: der Inhalt wird schmaler)
                 int d = space - _navSpace;
                 _navSpace = space;
-                SuspendLayout();
-                foreach (Control c in _content) c.Left += d;
-                bool fixedSize = MinimumSize != Size.Empty;
                 MinimumSize = Size.Empty;
-                MaximumSize = Size.Empty;
-                ClientSize = new Size(ClientSize.Width + d, ClientSize.Height);
-                if (fixedSize) { MinimumSize = Size; MaximumSize = Size; }
-                _bar.Width = ClientSize.Width - S(48);
-                ResumeLayout();
-                if (IsHandleCreated)
+                if (WindowState == FormWindowState.Normal)
                 {
-                    Rectangle work = Screen.FromControl(this).WorkingArea;
-                    if (Right > work.Right) Left = Math.Max(work.Left, work.Right - Width);
+                    ClientSize = new Size(ClientSize.Width + d, ClientSize.Height);
+                    if (IsHandleCreated)
+                    {
+                        Rectangle work = Screen.FromControl(this).WorkingArea;
+                        if (Right > work.Right) Left = Math.Max(work.Left, work.Right - Width);
+                    }
                 }
+                UpdateMinimumSize();
             }
-            _nav.SetBounds(_nav.Left, _nav.Top, open ? S(NavFull) : S(NavCompact), ClientSize.Height - S(64) - _nav.Top);
+            LayoutContent(); // auch Breite der Navigation (ausgeklappt bzw. eingeklappt)
             _nav.Pinned = pinned;
             _nav.Overlay = open && !pinned;
             _nav.BringToFront();

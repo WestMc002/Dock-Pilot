@@ -147,7 +147,6 @@ namespace DockPilot
             _error.Tag = "error";
             _error.Bounds = new Rectangle(contentX, by, _btnCancel.Left - S(12) - contentX, S(34));
             Controls.Add(_error);
-            _content = new Control[] { pos, docks, icons, zoomCard, effects, label, menus, behave, general, _btnCancel, _btnSave, _error };
             _btnCancel.Click += delegate { _discard = true; Close(); }; // Abbrechen verwirft ohne Rückfrage
             _btnSave.Click += delegate { Save(); };
 
@@ -325,7 +324,8 @@ namespace DockPilot
         {
             PageHost page = NewPage(contentX, top, colW, pageH);
             Card effects = AddCard(page, L.T("Effekte"), 2);
-            effects.Height = pageH; // die Vorschau füllt die Seite
+            effects.Height = pageH; // die Vorschau füllt die Seite (LayoutContent passt die Höhe an das Fenster an)
+            _effectsCard = effects;
             _highlight = MakeChoice(S(150));
             _highlight.SelectionChanged += delegate { if (_raise != null) UpdateEnabled(); };
             _highlight.Choices = new[] { L.T("Keine"), L.T("Leuchten"), L.T("Sockel"), L.T("Unterstrich"), L.T("Einfärben"), L.T("Kippen"), L.T("Wackeln"), L.T("Federn"), L.T("Fokus"), L.T("Entsättigen") };
@@ -344,6 +344,7 @@ namespace DockPilot
             int py = Row(2) + S(36);
             _effectPreview.Bounds = new Rectangle(S(12), py, colW - S(24), pageH - S(12) - py);
             effects.Controls.Add(_effectPreview);
+            _effectPreview.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             return page;
         }
 
@@ -382,6 +383,7 @@ namespace DockPilot
             _labelSwatch.Size = new Size(S(32), S(32));
             _labelSwatch.Location = new Point(label.Width - S(18) - _labelSwatch.Width, _labelColor.Top);
             label.Controls.Add(_labelSwatch);
+            _labelSwatch.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             _labelSwatch.Click += delegate { PickLabelColor(); };
             _labelColor.SelectionChanged += delegate
             {
@@ -532,6 +534,19 @@ namespace DockPilot
             _autostart = MakeToggle();
             AddRow(start, L.T("Mit Windows starten"), L.T("Dock Pilot nach der Anmeldung starten"), _autostart, Row(0));
 
+            // Karte „Fenster“ (feste Reihenfolge: nach den Fachkarten, vor „Updates“); wirkt sofort, nur auf diesem PC
+            Card window = AddCard(page, L.T("Fenster"), 2);
+            _rememberPos = MakeToggle();
+            Label rpLabel = AddRow(window, L.T("Fensterposition merken"), L.T("Das Einstellungsfenster öffnet an der letzten Stelle"), _rememberPos, Row(0));
+            _tip.SetToolTip(rpLabel, L.T("Aus: Das Einstellungsfenster öffnet mittig auf dem Bildschirm, auf dem es zuletzt war.\nDie Größe merkt sich Dock Pilot immer."));
+            _rememberPos.CheckedChanged += delegate { SetRememberPosition(_rememberPos.Checked); };
+            ModernButton defSize = new ModernButton();
+            defSize.Text = L.T("Wiederherstellen");
+            defSize.Size = new Size(S(150), S(30));
+            AddRow(window, L.T("Standardgröße wiederherstellen"), L.T("Einstellungsfenster wieder in der Ausgangsgröße, mittig"), defSize, Row(1));
+            defSize.Click += delegate { RestoreDefaultSize(); };
+            if (Demo.Active) _rememberPos.Enabled = false;
+
             Card updates = AddCard(page, L.T("Updates"), 2);
             _updateCheck = MakeToggle();
             AddRow(updates, L.T("Automatisch prüfen"), L.T("Kurz nach dem Start und alle 6 Stunden auf GitHub"), _updateCheck, Row(0));
@@ -649,6 +664,7 @@ namespace DockPilot
         {
             value.Location = new Point(card.Width - S(18) - value.Width, y + (S(RowH) - value.Height) / 2);
             card.Controls.Add(value);
+            value.Anchor = AnchorStyles.Top | AnchorStyles.Right;
         }
 
         private ChoiceBox MakeChoice(int width)
@@ -711,12 +727,14 @@ namespace DockPilot
             l.Location = new Point(S(18), y + S(8));
             control.Location = new Point(card.Width - S(18) - rightReserve - control.Width, y + (rowH - control.Height) / 2);
             card.Controls.Add(control);
+            control.Anchor = AnchorStyles.Top | AnchorStyles.Right; // breitere Karte: Bedienelement bleibt rechts
             Label e = MakeLabel(info, 12.5f, true);
             e.AutoSize = false;
             e.AutoEllipsis = true;
             e.Bounds = new Rectangle(S(18), y + S(30), Math.Max(S(40), control.Left - S(16) - S(18)), S(20));
             _tip.SetToolTip(e, info);
             card.Controls.Add(e);
+            e.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right; // Erklärung nutzt die zusätzliche Breite
             EventHandler toggle = delegate
             {
                 ToggleSwitch t = control as ToggleSwitch;

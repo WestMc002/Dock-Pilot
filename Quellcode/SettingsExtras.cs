@@ -214,6 +214,7 @@ namespace DockPilot
             }
             _discard = false;
             base.OnFormClosing(e);
+            if (!e.Cancel) { _memoryTimer.Stop(); SaveMemory(); } // auch beim Beenden und vor dem Update-Neustart
         }
 
         protected override void OnHandleCreated(EventArgs e)
@@ -222,29 +223,17 @@ namespace DockPilot
             NativeMethods.UseDarkTitleBar(Handle, Theme.IsDark);
         }
 
-        // Feste Größe: am Rand keine Pfeile zum Größe-Ändern anzeigen
-        private const int WM_NCHITTEST = 0x0084, HTCLIENT = 1, HTLEFT = 10, HTBOTTOMRIGHT = 17;
-
-        protected override void WndProc(ref Message m)
-        {
-            base.WndProc(ref m);
-            if (m.Msg == WM_NCHITTEST)
-            {
-                int hit = m.Result.ToInt32();
-                if (hit >= HTLEFT && hit <= HTBOTTOMRIGHT) m.Result = (IntPtr)HTCLIENT;
-            }
-        }
-
+        // Veränderbar mit Mindestgröße (seit 1.104, „Design › Veränderbare Fenster“); gemerkte Größe vor dem Anzeigen
         protected override void OnLoad(EventArgs e)
         {
             base.OnLoad(e);
-            MinimumSize = Size;
-            MaximumSize = Size;
+            ApplyMemory();
         }
 
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            _memoryReady = true;
             _btnSave.Focus();
         }
 
