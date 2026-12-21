@@ -186,4 +186,107 @@ namespace DockPilot
             }
         }
     }
+
+    /// <summary>Art einer Meldung in der Statuszeile.</summary>
+    internal enum StatusKind { Info, Success, Warning, Error }
+
+    /// <summary>
+    /// Info- und Statuszeile („Design › Info- und Statuszeilen“, Referenz RDP Pilot 1.79, InfoBar): eine Zeile mit
+    /// runden Ecken (4 × Skalierung), Fläche 8 % und Rand 28 % der Statusfarbe auf der Fensterfarbe, links das Symbol
+    /// aus Segoe Fluent Icons (Erfolg Haken grün, Hinweis Info in Akzentfarbe, Warnung orange, Fehler rot), Text in
+    /// der Oberflächenschrift 10,5 pt, senkrecht mittig. Ohne Text unsichtbar. Das Ausblenden von Erfolgsmeldungen
+    /// nach 5 s regelt das Fenster.
+    /// </summary>
+    internal sealed class StatusLine : Control
+    {
+        private readonly float _sc;
+        private StatusKind _kind = StatusKind.Info;
+        private Font _font;
+
+        public StatusLine(float scale)
+        {
+            _sc = scale;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+                     ControlStyles.ResizeRedraw, true);
+            _font = Theme.UiFont(14f * scale, FontStyle.Regular); // 10,5 pt
+            Visible = false;
+        }
+
+        public StatusKind Kind
+        {
+            get { return _kind; }
+        }
+
+        public void SetMessage(string text, StatusKind kind)
+        {
+            _kind = kind;
+            Text = text ?? "";
+            Visible = Text.Length > 0;
+            Invalidate();
+        }
+
+        public static Color KindColor(StatusKind kind, bool dark)
+        {
+            switch (kind)
+            {
+                case StatusKind.Success: return dark ? Color.FromArgb(108, 203, 95) : Color.FromArgb(15, 123, 15);
+                case StatusKind.Warning: return Color.FromArgb(230, 140, 20);
+                case StatusKind.Error: return dark ? Color.FromArgb(255, 153, 164) : Color.FromArgb(196, 43, 28);
+                default: return Theme.Accent;
+            }
+        }
+
+        private static string KindGlyph(StatusKind kind)
+        {
+            switch (kind)
+            {
+                case StatusKind.Success: return "\uE930"; // Haken im Kreis
+                case StatusKind.Warning: return "\uE7BA"; // Warnung
+                case StatusKind.Error: return "\uEA39";   // Fehler
+                default: return "\uE946";                 // Info
+            }
+        }
+
+        protected override void OnTextChanged(EventArgs e)
+        {
+            base.OnTextChanged(e);
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            Palette p = Theme.Current;
+            Color back = Parent != null ? Parent.BackColor : p.Back;
+            g.Clear(back);
+            if (Text.Length == 0) return;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            Color color = KindColor(_kind, p.Dark);
+            RectangleF r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
+            using (GraphicsPath path = Theme.RoundRect(r, 4f * _sc))
+            using (SolidBrush brush = new SolidBrush(Theme.Blend(back, color, 0.08f)))
+            using (Pen pen = new Pen(Theme.Blend(back, color, 0.28f)))
+            {
+                g.FillPath(brush, path);
+                g.DrawPath(pen, path);
+            }
+            int x = (int)Math.Round(12 * _sc);
+            if (Theme.IconFontName != null)
+            {
+                using (Font icon = new Font(Theme.IconFontName, 14f * _sc, GraphicsUnit.Pixel))
+                    TextRenderer.DrawText(g, KindGlyph(_kind), icon, new Rectangle(x, 0, (int)Math.Round(20 * _sc), Height), color,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                x += (int)Math.Round(30 * _sc);
+            }
+            Rectangle area = new Rectangle(x, 0, Math.Max(10, Width - x - (int)Math.Round(12 * _sc)), Height);
+            TextRenderer.DrawText(g, Text, _font, area, p.Text,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && _font != null) { _font.Dispose(); _font = null; }
+            base.Dispose(disposing);
+        }
+    }
 }

@@ -136,6 +136,9 @@ Klick auf das Tray-Symbol oder Rechtsklick ins Dock > Einstellungen. Änderungen
 zeigt das Dock sofort als Vorschau; gespeichert werden sie erst mit
 "Speichern". "Abbrechen" oder Schließen ohne Speichern stellt den alten Stand
 wieder her (das Tastenkürzel wird erst mit dem Speichern umgestellt).
+Meldungen erscheinen links neben den Knöpfen: Erfolgsmeldungen wie
+"Einstellungen gespeichert." verschwinden nach 5 Sekunden, Hinweise und
+Fehler bleiben stehen.
 Die Seiten wählt man links in der Navigation. ☰ klappt sie ein und aus, die
 Stecknadel pinnt sie an (angepinnt bleibt sie offen, sonst klappt sie nach der
 Auswahl wieder ein). Nicht angepinnt klappt sie auch aus, wenn die Maus kurz

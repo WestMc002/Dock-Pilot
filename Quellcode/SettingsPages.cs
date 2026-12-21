@@ -140,11 +140,7 @@ namespace DockPilot
             int right = contentX + colW;
             _btnCancel = MakeButton(L.T("Abbrechen"), false, new Rectangle(right - S(120) - S(10) - S(120), by, S(120), S(34)));
             _btnSave = MakeButton(L.T("Speichern"), true, new Rectangle(right - S(120), by, S(120), S(34)));
-            _error = MakeLabel("", 12.5f, false);
-            _error.AutoSize = false;
-            _error.AutoEllipsis = true;
-            _error.TextAlign = ContentAlignment.MiddleLeft;
-            _error.Tag = "error";
+            _error = new StatusLine(_sc);
             _error.Bounds = new Rectangle(contentX, by, _btnCancel.Left - S(12) - contentX, S(34));
             Controls.Add(_error);
             _btnCancel.Click += delegate { _discard = true; Close(); }; // Abbrechen verwirft ohne Rückfrage

@@ -33,7 +33,7 @@ namespace DockPilot
         private PictureBox _iconBox;
         private Card _card;
         private ModernButton _btnSave, _btnCancel;
-        private Label _error;
+        private StatusLine _error;               // Statuszeile („Design › Info- und Statuszeilen“), hier nur Fehler
         private Control[] _programRows, _menuRows;
         private string _icon;
 
@@ -183,11 +183,7 @@ namespace DockPilot
             _btnCancel.Bounds = new Rectangle(_btnSave.Left - S(10) - S(120), by, S(120), S(34));
             _btnCancel.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
             Controls.Add(_btnCancel);
-            _error = MakeLabel("", false);
-            _error.AutoSize = false;
-            _error.AutoEllipsis = true;
-            _error.TextAlign = ContentAlignment.MiddleLeft;
-            _error.Tag = "error";
+            _error = new StatusLine(_sc);
             _error.Bounds = new Rectangle(S(24), by, _btnCancel.Left - S(12) - S(24), S(34));
             Controls.Add(_error);
         }
@@ -370,15 +366,15 @@ namespace DockPilot
 
         private void SaveAndClose()
         {
-            _error.Text = "";
+            _error.SetMessage("", StatusKind.Info);
             DockItem it = Current();
-            if (it.Title.Length == 0) { _error.Text = L.T("Bitte einen Namen eingeben."); _name.Focus(); return; }
-            if (it.Kind == ItemKind.Programm && it.Command.Length == 0) { _error.Text = L.T("Bitte ein Ziel eingeben."); _target.Focus(); return; }
-            if (it.Kind == ItemKind.Ordnermenue && it.Folder.Length == 0) { _error.Text = L.T("Bitte einen Ordner wählen."); return; }
+            if (it.Title.Length == 0) { _error.SetMessage(L.T("Bitte einen Namen eingeben."), StatusKind.Error); _name.Focus(); return; }
+            if (it.Kind == ItemKind.Programm && it.Command.Length == 0) { _error.SetMessage(L.T("Bitte ein Ziel eingeben."), StatusKind.Error); _target.Focus(); return; }
+            if (it.Kind == ItemKind.Ordnermenue && it.Folder.Length == 0) { _error.SetMessage(L.T("Bitte einen Ordner wählen."), StatusKind.Error); return; }
             bool newHotkey = it.HotkeyKey > 0 && (it.HotkeyKey != _item.HotkeyKey || it.HotkeyModifiers != _item.HotkeyModifiers);
             if (newHotkey && TestHotkey != null && !TestHotkey(it.HotkeyModifiers, it.HotkeyKey))
             {
-                _error.Text = L.T("Das Tastenkürzel ist schon vergeben.");
+                _error.SetMessage(L.T("Das Tastenkürzel ist schon vergeben."), StatusKind.Error);
                 return;
             }
             _item.HotkeyModifiers = it.HotkeyModifiers; _item.HotkeyKey = it.HotkeyKey;

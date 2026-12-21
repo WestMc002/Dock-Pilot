@@ -132,6 +132,8 @@ Click the tray icon or right-click the dock > Settings. The dock shows changes
 immediately as a preview; they are only saved with "Save". "Cancel" or closing
 without saving restores the previous state (the shortcut is only switched when
 saving).
+Messages appear to the left of the buttons: success messages such as
+"Settings saved." disappear after 5 seconds, notes and errors stay.
 Choose the pages in the navigation on the left. ☰ collapses and expands it,
 the pin pins it (pinned it stays open, otherwise it collapses again after a
 choice). When not pinned, it also expands when the mouse rests on it briefly

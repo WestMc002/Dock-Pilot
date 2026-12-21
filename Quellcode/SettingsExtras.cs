@@ -116,10 +116,10 @@ namespace DockPilot
         {
             try
             {
-                if (!File.Exists(path)) { ShowStatus(missing, false); return; }
+                if (!File.Exists(path)) { ShowStatus(missing, StatusKind.Error); return; }
                 Shell.Open(path, "", "");
             }
-            catch (Exception ex) { ShowStatus(ex.Message, false); }
+            catch (Exception ex) { ShowStatus(ex.Message, StatusKind.Error); }
         }
 
         /// <summary>Einträge, Einstellungen und Symbole in eine Datei sichern (der zuletzt gespeicherte Stand).</summary>
@@ -140,8 +140,8 @@ namespace DockPilot
                 dlg.FileName = L.F("Dock Pilot Sicherung {0}", DateTime.Now.ToString("yyyy-MM-dd")) + Backup.Extension;
                 if (dlg.ShowDialog(this) != DialogResult.OK) return;
                 string err = Backup.Export(dlg.FileName);
-                if (err != null) ShowStatus(L.F("Sicherung fehlgeschlagen: {0}", err), false);
-                else ShowStatus(L.T("Sicherung gespeichert."), true);
+                if (err != null) ShowStatus(L.F("Sicherung fehlgeschlagen: {0}", err), StatusKind.Error);
+                else ShowStatus(L.T("Sicherung gespeichert."), StatusKind.Success);
             }
         }
 
@@ -152,7 +152,7 @@ namespace DockPilot
             _edit.CopyFrom(_original);
             LoadValues(false);
             _baseline = Snapshot();
-            ShowStatus(L.T("Sicherung wiederhergestellt."), true);
+            ShowStatus(L.T("Sicherung wiederhergestellt."), StatusKind.Success);
         }
 
         /// <summary>Alle Seiten auf die Standardwerte setzen; gilt erst nach „Speichern“.</summary>
@@ -167,7 +167,7 @@ namespace DockPilot
             d.NavPinned = _edit.NavPinned;
             _edit.CopyFrom(d);
             LoadValues(false);
-            ShowStatus(L.T("Standardwerte geladen – mit „Speichern“ übernehmen."), true);
+            ShowStatus(L.T("Standardwerte geladen – mit „Speichern“ übernehmen."), StatusKind.Info);
         }
 
         /// <summary>Gibt es Änderungen, die noch nicht gespeichert sind? (Zustand der Felder mit dem gespeicherten vergleichen)</summary>

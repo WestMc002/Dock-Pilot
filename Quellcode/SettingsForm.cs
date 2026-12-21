@@ -132,7 +132,10 @@ namespace DockPilot
         private ComboHotkeyBox _hotkey;
         private ModernButton _btnSave, _btnCancel;
         private ContextMenuStrip _extrasMenu;
-        private Label _error;
+        private StatusLine _error;                // Statuszeile links neben den Knöpfen
+        private readonly Timer _statusTimer = new Timer { Interval = 5000 };
+        private string _plainText = "";           // letzte Meldung, die keine Erfolgsmeldung war
+        private StatusKind _plainKind = StatusKind.Info;
         private PictureBox _logo;
         private UpdateBar _bar;
         private bool _barShown;
@@ -171,6 +174,7 @@ namespace DockPilot
             BuildUi(icon);
             UpdateMinimumSize();
             _memoryTimer.Tick += delegate { _memoryTimer.Stop(); SaveMemory(); };
+            _statusTimer.Tick += delegate { StatusTimerTick(); };
             LoadValues(true);
             _baseline = Snapshot();
             _liveSnap = _baseline;
@@ -284,6 +288,7 @@ namespace DockPilot
         {
             _liveTimer.Stop();
             _memoryTimer.Stop();
+            _statusTimer.Stop();
             if (Live != null) Live(null); // nicht Gespeichertes verwerfen
             base.OnFormClosed(e);
         }
@@ -750,12 +755,31 @@ namespace DockPilot
             if (_autoInstallLabel != null) _autoInstallLabel.ForeColor = _autoInstall.Enabled ? Theme.Current.Text : Theme.Current.SubText;
         }
 
-        /// <summary>Meldung links neben den Knöpfen: rot bei Fehlern, grün nach dem Speichern.</summary>
-        private void ShowStatus(string text, bool ok)
+        /// <summary>
+        /// Meldung in der Statuszeile links neben den Knöpfen („Design › Info- und Statuszeilen“): Erfolgsmeldungen
+        /// verschwinden nach 5 s, danach steht wieder die Meldung davor (oder nichts); kommt vorher eine neue Meldung,
+        /// bleibt diese. Hinweise, Warnungen und Fehler bleiben stehen.
+        /// </summary>
+        private void ShowStatus(string text, StatusKind kind)
         {
-            _error.Tag = ok ? "ok" : "error";
-            _error.ForeColor = StatusColor(ok, Theme.Current.Dark);
-            _error.Text = text;
+            _statusTimer.Stop();
+            _error.SetMessage(text, kind);
+            _tip.SetToolTip(_error, string.IsNullOrEmpty(text) ? null : text); // ganzer Text, falls gekürzt
+            if (kind != StatusKind.Success)
+            {
+                _plainText = text ?? "";
+                _plainKind = kind;
+                return;
+            }
+            _statusTimer.Start();
+        }
+
+        private void StatusTimerTick()
+        {
+            _statusTimer.Stop();
+            if (IsDisposed || _error.Kind != StatusKind.Success) return;
+            _error.SetMessage(_plainText, _plainKind);
+            _tip.SetToolTip(_error, _plainText.Length == 0 ? null : _plainText);
         }
 
         private static Color StatusColor(bool ok, bool dark)
@@ -766,11 +790,11 @@ namespace DockPilot
 
         private void Save()
         {
-            _error.Text = "";
+            ShowStatus("", StatusKind.Info);
             // erst prüfen, dann speichern – bei einem Fehler bleibt das Fenster offen
             if (_hotkey.Key > 0 && TestHotkey != null && !TestHotkey(_hotkey.Modifiers, _hotkey.Key))
             {
-                ShowStatus(L.T("Das Tastenkürzel nutzt schon ein anderes Programm."), false);
+                ShowStatus(L.T("Das Tastenkürzel nutzt schon ein anderes Programm."), StatusKind.Error);
                 return;
             }
             ReadValues();
@@ -793,7 +817,7 @@ namespace DockPilot
             if (autoChanged && autoWanted != Autostart.IsEnabled && !Autostart.Set(autoWanted))
             {
                 if (Saved != null) Saved(this, EventArgs.Empty);
-                ShowStatus(L.T("Der Autostart konnte nicht geändert werden."), false);
+                ShowStatus(L.T("Der Autostart konnte nicht geändert werden."), StatusKind.Error);
                 return;
             }
             // Seite auf den gespeicherten Stand bringen (auch Schalter, die inzwischen im Tray-Menü umgestellt wurden)
@@ -806,7 +830,7 @@ namespace DockPilot
             _baseline = Snapshot();
             if (Saved != null) Saved(this, EventArgs.Empty);
             // Fenster bleibt offen (wie Monitor Dimmer), kurze Bestätigung in Grün
-            ShowStatus(L.T("Einstellungen gespeichert."), true);
+            ShowStatus(L.T("Einstellungen gespeichert."), StatusKind.Success);
         }
     }
 }
