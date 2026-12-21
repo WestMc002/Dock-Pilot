@@ -174,7 +174,7 @@ namespace DockPilot
             };
             _close = new DialogButton(L.T("Schließen"), '\0', true, k, this);
             _close.Click += delegate { Close(); };
-            int gap = S(14);
+            int gap = S(10);
             int total = manual.Width + backups.Width + _close.Width + 2 * gap;
             int bx = (W - total) / 2;
             manual.Location = new Point(bx, y);
@@ -296,9 +296,9 @@ namespace DockPilot
             box.Controls.Add(boxText);
             card.Controls.Add(box);
 
-            DialogButton check = new DialogButton(L.T("Jetzt prüfen"), MenuHelper.Refresh, false, k, this, 30);
-            DialogButton install = new DialogButton(L.T("Aktualisieren"), MenuHelper.Download, true, k, this, 30);
-            DialogButton page = new DialogButton(L.T("Release-Seite"), MenuHelper.Link, false, k, this, 30);
+            DialogButton check = new DialogButton(L.T("Jetzt prüfen"), MenuHelper.Refresh, false, k, this, 32);
+            DialogButton install = new DialogButton(L.T("Aktualisieren"), MenuHelper.Download, true, k, this, 32);
+            DialogButton page = new DialogButton(L.T("Release-Seite"), '\uE774', false, k, this, 32); // Globus (feste Liste)
             ToolTip tip = new ModernToolTip();
             tip.SetToolTip(install, L.T("Dock Pilot beenden, auf die neue Version aktualisieren und neu starten"));
             foreach (DialogButton b in new DialogButton[] { check, install, page })
@@ -536,9 +536,10 @@ namespace DockPilot
             private bool _hover, _down;
             private readonly bool _primary;
             private readonly char _glyph;
+            private readonly bool _row;
 
             public DialogButton(string text, char glyph, bool primary, float scale, AboutDialog owner)
-                : this(text, glyph, primary, scale, owner, 40) { }
+                : this(text, glyph, primary, scale, owner, 36) { }
 
             public DialogButton(string text, char glyph, bool primary, float scale, AboutDialog owner, int heightUnits)
             {
@@ -550,12 +551,17 @@ namespace DockPilot
                 SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
                 FlatStyle = FlatStyle.Flat;
                 FlatAppearance.BorderSize = 0;
-                Font = new Font("Segoe UI Semibold", 9.5f);
+                // „Knopfgröße und Aussehen“: Fußknöpfe 36 hoch, 10,5 pt halbfett, mindestens 120 (16 Rand);
+                // Knöpfe in der Karte 32 hoch, 10 pt, mindestens 96 (12 Rand); Symbol 16 × 16, 8 Abstand zum Text
+                _row = heightUnits < 36;
+                Font = Theme.UiFont((_row ? 13.33f : 14f) * k, FontStyle.Bold);
                 Cursor = Cursors.Hand;
                 AutoSize = false;
-                int tw = TextRenderer.MeasureText(Text, Font).Width;
-                int icon = _glyph == '\0' ? 0 : (int)(26 * k);
-                Size = new Size(tw + icon + (int)(36 * k), (int)(heightUnits * k));
+                int tw = TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width;
+                int icon = _glyph == '\0' ? 0 : (int)Math.Round(24 * k);
+                int pad = (int)Math.Round((_row ? 12 : 16) * k);
+                int min = (int)Math.Round((_row ? 96 : 120) * k);
+                Size = new Size(Math.Max(min, tw + icon + 2 * pad), (int)Math.Round((_row ? 32 : 36) * k));
             }
 
             protected override void OnMouseEnter(EventArgs e) { _hover = true; Invalidate(); base.OnMouseEnter(e); }
@@ -593,14 +599,14 @@ namespace DockPilot
                     text = Enabled ? _owner.TextColorUi : _owner.MutedColorUi;
                     border = _owner.BorderColorUi;
                 }
-                using (GraphicsPath p = Theme.RoundRect(r, 6 * k))
+                using (GraphicsPath p = Theme.RoundRect(r, 4 * k))
                 {
                     using (SolidBrush b = new SolidBrush(fill)) g.FillPath(b, p);
                     using (Pen pen = new Pen(border)) g.DrawPath(pen, p);
                 }
 
-                int tw = TextRenderer.MeasureText(Text, Font).Width;
-                int icon = _glyph == '\0' ? 0 : (int)(26 * k);
+                int tw = TextRenderer.MeasureText(Text, Font, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width;
+                int icon = _glyph == '\0' ? 0 : (int)Math.Round(24 * k);
                 int x = (Width - tw - icon) / 2;
                 if (_glyph != '\0')
                 {

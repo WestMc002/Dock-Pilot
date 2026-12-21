@@ -129,16 +129,19 @@ namespace DockPilot
             ModernButton ok = new ModernButton();
             ok.Text = L.T("Wiederherstellen");
             ok.Primary = true;
-            ok.Bounds = new Rectangle(x + inner - S(150), y, S(150), S(34));
+            ok.Glyph = "\uE7A7"; // Sicherung wiederherstellen
+            int bw = Math.Max(ModernButton.PreferredWidth(ok.Text, ok.Glyph, ButtonKind.Footer, _sc),
+                              ModernButton.PreferredWidth(L.T("Abbrechen"), null, ButtonKind.Footer, _sc)); // beide gleich breit
+            ok.Bounds = new Rectangle(x + inner - bw, y, bw, S(36));
             ok.Click += delegate { DialogResult = DialogResult.OK; Close(); };
             Controls.Add(ok);
             ModernButton cancel = new ModernButton();
             cancel.Text = L.T("Abbrechen");
-            cancel.Bounds = new Rectangle(ok.Left - S(10) - S(120), y, S(120), S(34));
+            cancel.Bounds = new Rectangle(ok.Left - S(10) - bw, y, bw, S(36));
             cancel.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
             Controls.Add(cancel);
             ActiveControl = cancel; // riskante Rückfrage: Vorauswahl „Abbrechen“
-            ClientSize = new Size(w, y + S(34) + S(22));
+            ClientSize = new Size(w, y + S(36) + S(22));
             KeyPreview = true;
 
             // Beim Vergrößern wächst die Liste; Kopf oben, Schalter, Hinweis und Knöpfe bleiben unten

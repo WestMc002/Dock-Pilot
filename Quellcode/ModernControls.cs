@@ -636,16 +636,37 @@ namespace DockPilot
     }
 
     /// <summary>Flache Schaltfläche, optional in Akzentfarbe.</summary>
+    /// <summary>Knopfart nach „Design › Einstellungsseiten › Knopfgröße und Aussehen“ (Referenz RDP Pilot 1.81).</summary>
+    internal enum ButtonKind
+    {
+        /// <summary>Knopfpaar unten (Abbrechen/Speichern), Rückfragen: 120 × 36, Text 10,5 pt halbfett.</summary>
+        Footer,
+        /// <summary>Knopf in einer Kartenzeile, Hinweisleiste, Info-Fenster: 32 hoch, mindestens 96, 12 Rand, Text 10 pt.</summary>
+        Row,
+        /// <summary>Symbolknopf ohne Text (Name im Tooltip): 32 × 32, Symbol 16 × 16 in der Mitte.</summary>
+        Icon
+    }
+
+    /// <summary>
+    /// Knopf nach „Knopfgröße und Aussehen“ (seit 1.107): Ecken 4, Segoe UI Variable Text halbfett (10,5 pt, in Zeilen
+    /// 10 pt), waagerecht und senkrecht mittig; Primärknopf in der Akzentfarbe mit weißem Text, Sekundärknopf in der
+    /// Kartenfarbe mit dünnem Rand; Symbol aus Segoe Fluent Icons in 12 pt, in ein Feld 16 × 16 auf der Knopfmitte
+    /// gezeichnet, 8 Abstand zum Text, Symbol und Text zusammen mittig; nicht verfügbar grau.
+    /// Die Skalierung ergibt sich aus der Höhe (36 bzw. 32 × Skalierung).
+    /// </summary>
     internal sealed class ModernButton : ModernControl
     {
         public bool Primary { get; set; }
 
-        /// <summary>Optionales Symbol aus "Segoe Fluent Icons" (z. B. "\uE8A5" Dokument, "\uE8B7" Ordner).</summary>
+        /// <summary>Optionales Symbol aus "Segoe Fluent Icons" (feste Zuordnung siehe Richtlinien, z. B. "\uE74E" Speichern).</summary>
         public string Glyph { get; set; }
+
+        /// <summary>Knopfart (bestimmt Grundhöhe und Schriftgröße).</summary>
+        public ButtonKind Kind { get; set; }
 
         public ModernButton() { TabStop = true; }
 
-        protected override int BaseHeight { get { return 34; } }
+        protected override int BaseHeight { get { return Kind == ButtonKind.Footer ? 36 : 32; } }
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
@@ -655,6 +676,34 @@ namespace DockPilot
 
         protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
 
+        private static Font TextFont(ButtonKind kind, float sc)
+        {
+            // 10,5 pt = 14 px, 10 pt = 13,33 px (bei 96 dpi)
+            return Theme.UiFont((kind == ButtonKind.Footer ? 14f : 13.33f) * sc, FontStyle.Bold);
+        }
+
+        /// <summary>
+        /// Breite für Text und Symbol: Fußknöpfe mindestens 120 (16 Rand je Seite), Zeilenknöpfe mindestens 96 (12 Rand),
+        /// Symbolknöpfe 32. scale = Skalierung des Fensters.
+        /// </summary>
+        public static int PreferredWidth(string text, string glyph, ButtonKind kind, float scale)
+        {
+            if (kind == ButtonKind.Icon) return (int)Math.Round(32 * scale);
+            int textW;
+            using (Font f = TextFont(kind, scale))
+                textW = string.IsNullOrEmpty(text) ? 0 : TextRenderer.MeasureText(text, f, Size.Empty, TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width;
+            int glyphW = string.IsNullOrEmpty(glyph) ? 0 : (int)Math.Round(16 * scale) + (textW > 0 ? (int)Math.Round(8 * scale) : 0);
+            int pad = (int)Math.Round((kind == ButtonKind.Footer ? 16 : 12) * scale);
+            int min = (int)Math.Round((kind == ButtonKind.Footer ? 120 : 96) * scale);
+            return Math.Max(min, textW + glyphW + 2 * pad);
+        }
+
+        /// <summary>Breite an Text und Symbol anpassen (Höhe bleibt).</summary>
+        public void FitWidth(float scale)
+        {
+            Width = PreferredWidth(Text, Glyph, Kind, scale);
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = Prepare(e);
@@ -662,7 +711,7 @@ namespace DockPilot
             float sc = UiFactor;
             RectangleF r = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
             Color fill, border, text;
-            if (Primary)
+            if (Primary && Enabled)
             {
                 fill = Theme.Accent;
                 if (Hover) fill = Theme.Blend(fill, p.Dark ? Color.White : Color.Black, 0.10f);
@@ -672,36 +721,40 @@ namespace DockPilot
             }
             else
             {
-                fill = Pressed ? p.Back : (Hover ? p.Hover : p.Input);
+                // weiß bzw. im Dunkelmodus Kartenfarbe, dünner Rand
+                Color card = p.Card;
+                fill = !Enabled ? card
+                     : Pressed ? Theme.Blend(card, p.Dark ? Color.White : Color.Black, 0.08f)
+                     : Hover ? Theme.Blend(card, p.Dark ? Color.White : Color.Black, 0.04f)
+                     : card;
                 border = p.InputBorder;
-                text = p.Text;
+                text = Enabled ? p.Text : p.SubText;
             }
-            using (GraphicsPath path = Theme.RoundRect(r, 5f * sc))
+            using (GraphicsPath path = Theme.RoundRect(r, 4f * sc))
             {
                 using (SolidBrush b = new SolidBrush(fill)) g.FillPath(b, path);
                 using (Pen pen = new Pen(Focused && ShowFocusCues ? p.Text : border, 1f)) g.DrawPath(pen, path);
             }
-            using (Font f = Theme.UiFont(13.5f * sc, FontStyle.Bold))
-            using (SolidBrush b = new SolidBrush(text))
+            const TextFormatFlags flags = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
+                                          TextFormatFlags.VerticalCenter;
+            bool hasGlyph = !string.IsNullOrEmpty(Glyph) && Theme.IconFontName != null;
+            bool hasText = Kind != ButtonKind.Icon && !string.IsNullOrEmpty(Text);
+            int gs = (int)Math.Round(16 * sc);
+            using (Font f = TextFont(Kind, sc))
             {
-                if (string.IsNullOrEmpty(Glyph))
+                int textW = hasText ? TextRenderer.MeasureText(g, Text, f, Size.Empty, flags).Width : 0;
+                int glyphW = hasGlyph ? gs + (hasText ? (int)Math.Round(8 * sc) : 0) : 0;
+                int x = (Width - textW - glyphW) / 2;
+                if (hasGlyph)
                 {
-                    using (StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-                        g.DrawString(Text, f, b, new RectangleF(0, 0, Width, Height), sf);
+                    // Feld 16 × 16 senkrecht genau auf der Knopfmitte (nicht auf der Grundlinie des Textes)
+                    using (Font gf = new Font(Theme.IconFontName, 12f * 96f / 72f * sc, FontStyle.Regular, GraphicsUnit.Pixel))
+                        TextRenderer.DrawText(g, Glyph, gf, new Rectangle(x, (Height - gs) / 2, gs, gs), text,
+                            flags | TextFormatFlags.HorizontalCenter);
+                    x += glyphW;
                 }
-                else
-                {
-                    // Symbol + Text als Gruppe zentrieren
-                    using (Font gf = new Font(Theme.IconFontName, 14f * sc, FontStyle.Regular, GraphicsUnit.Pixel))
-                    {
-                        SizeF gs = g.MeasureString(Glyph, gf, PointF.Empty, StringFormat.GenericTypographic);
-                        SizeF ts = g.MeasureString(Text, f, PointF.Empty, StringFormat.GenericTypographic);
-                        float gap = 10f * sc;
-                        float x = (Width - (gs.Width + gap + ts.Width)) / 2f;
-                        g.DrawString(Glyph, gf, b, x, (Height - gs.Height) / 2f, StringFormat.GenericTypographic);
-                        g.DrawString(Text, f, b, x + gs.Width + gap, (Height - ts.Height) / 2f, StringFormat.GenericTypographic);
-                    }
-                }
+                if (hasText)
+                    TextRenderer.DrawText(g, Text, f, new Rectangle(x, 0, textW + 2, Height), text, flags | TextFormatFlags.Left);
             }
         }
     }

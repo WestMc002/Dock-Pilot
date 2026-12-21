@@ -333,6 +333,7 @@ namespace DockPilot
             { "Ausführen in", "Start in" },
             { "Maximiert", "Maximized" },
             { "Fenster", "Window" },
+            { "Durchsuchen …", "Browse …" },
             { "Fensterposition merken", "Remember window position" },
             { "Das Einstellungsfenster öffnet an der letzten Stelle", "The settings window opens where it was last" },
             { "Aus: Das Einstellungsfenster öffnet mittig auf dem Bildschirm, auf dem es zuletzt war.\nDie Größe merkt sich Dock Pilot immer.", "Off: the settings window opens centered on the screen where it was last.\nDock Pilot always remembers the size." },

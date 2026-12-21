@@ -372,9 +372,12 @@ namespace DockPilot
             }
             int by = top + pageH + S(24);
             int right = x + colW;
-            _btnSave.Bounds = new Rectangle(right - S(120), by, S(120), S(34));
-            _btnCancel.Bounds = new Rectangle(_btnSave.Left - S(10) - S(120), by, S(120), S(34));
-            _error.Bounds = new Rectangle(x, by, Math.Max(S(40), _btnCancel.Left - S(12) - x), S(34));
+            // beide Fußknöpfe gleich groß: 120 × 36, bei längerem Text beide breiter
+            int bw = Math.Max(ModernButton.PreferredWidth(_btnSave.Text, _btnSave.Glyph, ButtonKind.Footer, _sc),
+                              ModernButton.PreferredWidth(_btnCancel.Text, null, ButtonKind.Footer, _sc));
+            _btnSave.Bounds = new Rectangle(right - bw, by, bw, S(36));
+            _btnCancel.Bounds = new Rectangle(_btnSave.Left - S(10) - bw, by, bw, S(36));
+            _error.Bounds = new Rectangle(x, by, Math.Max(S(40), _btnCancel.Left - S(12) - x), S(36));
             _bar.Bounds = new Rectangle(S(24), S(84), ClientSize.Width - S(48), S(52));
             bool open = _original.NavPinned || _navOpen;
             _nav.SetBounds(0, top, open ? S(NavFull) : S(NavCompact), ClientSize.Height - S(64) - top);

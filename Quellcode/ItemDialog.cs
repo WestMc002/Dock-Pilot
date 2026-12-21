@@ -113,6 +113,8 @@ namespace DockPilot
             _sort = Choice(new[] { L.T("Name (A–Z)"), L.T("Name (Z–A)"), L.T("Neueste zuerst"), L.T("Älteste zuerst"), L.T("Eigene Reihenfolge") });
             Label ls = Row(L.T("Sortierung"), _sort, x, S(144), S(220));
             ToolTip tip = new ModernToolTip();
+            foreach (ModernButton b in new[] { browse, browseDir, browseFolder })
+                tip.SetToolTip(b, L.T("Durchsuchen …")); // Symbolknöpfe: Name im Tooltip
             // Hinweis: Reihenfolge im offenen Menü per Ziehen ändern (stellt die Sortierung auf „Eigene Reihenfolge“)
             tip.SetToolTip(ls, L.T("Einträge lassen sich im offenen Ordnermenü mit der Maus an eine andere Stelle ziehen –\ndie Sortierung wechselt dann auf „Eigene Reihenfolge“ (nicht bei „Einträge sperren“)."));
             _exclude = Field();
@@ -151,12 +153,18 @@ namespace DockPilot
             _card.Controls.Add(li);
             ModernButton change = new ModernButton();
             change.Text = L.T("Ändern …");
-            change.Bounds = new Rectangle(x + S(80), S(364), S(124), S(32));
+            change.Kind = ButtonKind.Row;
+            change.Glyph = "\uE70F"; // Bearbeiten
+            change.Bounds = new Rectangle(x + S(80), S(364), 0, S(32));
+            change.FitWidth(_sc);
             change.Click += delegate { ChangeIcon(change); };
             _card.Controls.Add(change);
             ModernButton reset = new ModernButton();
             reset.Text = L.T("Standard");
-            reset.Bounds = new Rectangle(x + S(80) + S(132), S(364), S(110), S(32));
+            reset.Kind = ButtonKind.Row;
+            reset.Glyph = "\uE7A7"; // Standard wiederherstellen
+            reset.Bounds = new Rectangle(change.Right + S(10), S(364), 0, S(32));
+            reset.FitWidth(_sc);
             reset.Click += delegate { _icon = ""; UpdatePreview(); };
             _card.Controls.Add(reset);
             Label hint = MakeLabel(L.T("Standard = Symbol des Ziels"), true);
@@ -175,16 +183,17 @@ namespace DockPilot
             _btnSave = new ModernButton();
             _btnSave.Text = L.T("Speichern");
             _btnSave.Primary = true;
-            _btnSave.Bounds = new Rectangle(S(536) - S(120), by, S(120), S(34));
+            _btnSave.Glyph = "\uE74E"; // Diskette
+            _btnSave.Bounds = new Rectangle(S(536) - S(120), by, S(120), S(36));
             _btnSave.Click += delegate { SaveAndClose(); };
             Controls.Add(_btnSave);
             _btnCancel = new ModernButton();
             _btnCancel.Text = L.T("Abbrechen");
-            _btnCancel.Bounds = new Rectangle(_btnSave.Left - S(10) - S(120), by, S(120), S(34));
+            _btnCancel.Bounds = new Rectangle(_btnSave.Left - S(10) - S(120), by, S(120), S(36));
             _btnCancel.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
             Controls.Add(_btnCancel);
             _error = new StatusLine(_sc);
-            _error.Bounds = new Rectangle(S(24), by, _btnCancel.Left - S(12) - S(24), S(34));
+            _error.Bounds = new Rectangle(S(24), by, _btnCancel.Left - S(12) - S(24), S(36));
             Controls.Add(_error);
         }
 
@@ -207,8 +216,11 @@ namespace DockPilot
 
         private ModernButton SmallButton(string text)
         {
+            // Symbolknopf 32 × 32 („Knopfgröße und Aussehen“ 4.): Ordner-Symbol, Name im Tooltip
             ModernButton b = new ModernButton();
             b.Text = text;
+            b.Kind = ButtonKind.Icon;
+            b.Glyph = "\uE838";
             b.Size = new Size(S(32), S(32));
             return b;
         }

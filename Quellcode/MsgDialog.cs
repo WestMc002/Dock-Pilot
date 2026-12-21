@@ -158,12 +158,12 @@ namespace DockPilot
             _signRect = new Rectangle(pad, pad, signSize, signSize);
 
             int contentBottom = Math.Max(label.Bottom, _sign != Sign.None ? _signRect.Bottom : 0);
-            int by = contentBottom + S(24), bh = S(34), bgap = S(8);
+            int by = contentBottom + S(24), bh = S(36), bgap = S(10); // 120 × 36, 10 Abstand, ohne Symbol
             int x = clientW - pad;
             for (int i = _buttons.Count - 1; i >= 0; i--)
             {
                 ModernButton b = _buttons[i];
-                int bw = Math.Max(S(110), TextRenderer.MeasureText(b.Text, Theme.UiFont(13.5f * k, FontStyle.Regular)).Width + S(32));
+                int bw = ModernButton.PreferredWidth(b.Text, null, ButtonKind.Footer, k);
                 b.Bounds = new Rectangle(x - bw, by, bw, bh);
                 x -= bw + bgap;
             }

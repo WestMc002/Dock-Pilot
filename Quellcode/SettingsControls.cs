@@ -115,9 +115,15 @@ namespace DockPilot
             Install.Primary = true;
             Page.Text = L.T("Release-Seite");
             Later.Text = L.T("Später");
-            Install.Size = new Size(S(150), S(32));
-            Page.Size = new Size(S(116), S(32));
-            Later.Size = new Size(S(80), S(32));
+            // Knöpfe wie in einer Kartenzeile („Knopfgröße und Aussehen“ 6.): 32 hoch, mindestens 96, Symbol links
+            Install.Glyph = "\uE896";  // Update installieren
+            Page.Glyph = "\uE774";     // Release-Seite: Globus
+            foreach (ModernButton b in new[] { Install, Page, Later })
+            {
+                b.Kind = ButtonKind.Row;
+                b.Height = S(32);
+                b.FitWidth(_sc);
+            }
             Controls.Add(Install);
             Controls.Add(Page);
             Controls.Add(Later);
@@ -139,7 +145,7 @@ namespace DockPilot
             {
                 x -= b.Width;
                 b.Location = new Point(x, (Height - b.Height) / 2);
-                x -= S(8);
+                x -= S(10);
             }
         }
 
@@ -217,6 +223,9 @@ namespace DockPilot
             get { return _kind; }
         }
 
+        /// <summary>Bis zu zwei Zeilen (Eingabehinweis in kleinen Dialogen, „Ausnahme Eingabehinweise“).</summary>
+        public bool Multiline { get; set; }
+
         public void SetMessage(string text, StatusKind kind)
         {
             _kind = kind;
@@ -279,6 +288,15 @@ namespace DockPilot
                 x += (int)Math.Round(30 * _sc);
             }
             Rectangle area = new Rectangle(x, 0, Math.Max(10, Width - x - (int)Math.Round(12 * _sc)), Height);
+            if (Multiline)
+            {
+                TextFormatFlags wrap = TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix |
+                                       TextFormatFlags.TextBoxControl;
+                int pad = (int)Math.Round(4 * _sc);
+                int h = Math.Min(area.Height - 2 * pad, TextRenderer.MeasureText(g, Text, _font, new Size(area.Width, int.MaxValue), wrap).Height);
+                TextRenderer.DrawText(g, Text, _font, new Rectangle(area.X, (Height - h) / 2, area.Width, h), p.Text, wrap);
+                return;
+            }
             TextRenderer.DrawText(g, Text, _font, area, p.Text,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }

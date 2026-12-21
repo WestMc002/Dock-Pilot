@@ -13,7 +13,7 @@ namespace DockPilot
     internal sealed class InputDialog : Form
     {
         private readonly TextField _field;
-        private readonly Label _error;
+        private readonly StatusLine _error;      // Eingabehinweis über den Knöpfen („Ausnahme Eingabehinweise“)
 
         /// <summary>Prüft die Eingabe: Fehlertext oder null, wenn sie in Ordnung ist.</summary>
         public Func<string, string> Check;
@@ -38,7 +38,7 @@ namespace DockPilot
             Font = Theme.UiFont(13.5f * sc, FontStyle.Regular);
             BackColor = p.Back;
             ForeColor = p.Text;
-            ClientSize = new Size(S(420), S(176));
+            ClientSize = new Size(S(420), S(212)); // Platz für einen zweizeiligen Hinweis über den Knöpfen
             try { Icon = TrayContext.LoadIcon(32); } catch { }
 
             Label label = new Label();
@@ -57,24 +57,22 @@ namespace DockPilot
             _field.Text = initial ?? "";
             Controls.Add(_field);
 
-            _error = new Label();
-            _error.AutoSize = false;
-            _error.AutoEllipsis = true;
-            _error.UseMnemonic = false;
+            _error = new StatusLine(sc);
+            _error.Multiline = true;
             _error.BackColor = p.Back;
-            _error.ForeColor = p.Dark ? Color.FromArgb(255, 153, 164) : Color.FromArgb(196, 43, 28);
-            _error.Bounds = new Rectangle(S(24), S(90), S(372), S(22));
+            _error.Bounds = new Rectangle(S(24), S(96), S(372), S(44));
             Controls.Add(_error);
 
             ModernButton ok = new ModernButton();
             ok.Text = L.T("OK");
             ok.Primary = true;
-            ok.Bounds = new Rectangle(S(396) - S(110), S(124), S(110), S(34));
+            ok.Glyph = "\uE73E"; // Übernehmen (Haken)
+            ok.Bounds = new Rectangle(S(396) - S(120), S(152), S(120), S(36));
             ok.Click += delegate { Accept(); };
             Controls.Add(ok);
             ModernButton cancel = new ModernButton();
             cancel.Text = L.T("Abbrechen");
-            cancel.Bounds = new Rectangle(ok.Left - S(10) - S(110), S(124), S(110), S(34));
+            cancel.Bounds = new Rectangle(ok.Left - S(10) - S(120), S(152), S(120), S(36));
             cancel.Click += delegate { DialogResult = DialogResult.Cancel; Close(); };
             Controls.Add(cancel);
             KeyPreview = true;
@@ -83,7 +81,7 @@ namespace DockPilot
         private void Accept()
         {
             string err = Value.Length == 0 ? L.T("Bitte einen Namen eingeben.") : Check != null ? Check(Value) : null;
-            if (err != null) { _error.Text = err; return; }
+            if (err != null) { _error.SetMessage(err, StatusKind.Error); return; }
             DialogResult = DialogResult.OK;
             Close();
         }

@@ -138,10 +138,11 @@ namespace DockPilot
             // --- Schaltflächen
             int by = top + pageH + S(24);
             int right = contentX + colW;
-            _btnCancel = MakeButton(L.T("Abbrechen"), false, new Rectangle(right - S(120) - S(10) - S(120), by, S(120), S(34)));
-            _btnSave = MakeButton(L.T("Speichern"), true, new Rectangle(right - S(120), by, S(120), S(34)));
+            _btnCancel = MakeButton(L.T("Abbrechen"), false, new Rectangle(right - S(120) - S(10) - S(120), by, S(120), S(36)));
+            _btnSave = MakeButton(L.T("Speichern"), true, new Rectangle(right - S(120), by, S(120), S(36)));
+            _btnSave.Glyph = "\uE74E"; // Diskette
             _error = new StatusLine(_sc);
-            _error.Bounds = new Rectangle(contentX, by, _btnCancel.Left - S(12) - contentX, S(34));
+            _error.Bounds = new Rectangle(contentX, by, _btnCancel.Left - S(12) - contentX, S(36));
             Controls.Add(_error);
             _btnCancel.Click += delegate { _discard = true; Close(); }; // Abbrechen verwirft ohne Rückfrage
             _btnSave.Click += delegate { Save(); };
@@ -267,7 +268,7 @@ namespace DockPilot
             _tip.SetToolTip(srLabel, L.T("0 = eckig. Standard: 8 px wie Fenster und Menüs in Windows 11."));
             ModernButton pack = new ModernButton();
             pack.Text = L.T("Öffnen");
-            pack.Size = new Size(S(130), S(30));
+            RowButton(pack, "\uE838"); // Ordner öffnen
             Label packLabel = AddRow(icons, L.T("Eigene Symbole"), L.T("Ordner für Bilder, die Programmsymbole ersetzen"), pack, Row(9));
             _tip.SetToolTip(packLabel, L.T("Ordner „Symbole“: Ein Bild (PNG oder ICO), das wie der Eintrag oder wie sein Programm heißt\n(z. B. „Editor.png“ oder „notepad.ico“), ersetzt das Programmsymbol. Gilt nach einem Neustart von Dock Pilot.\nHier liegen auch die aus RocketDock übernommenen Symbole."));
             pack.Click += delegate
@@ -538,7 +539,7 @@ namespace DockPilot
             _rememberPos.CheckedChanged += delegate { SetRememberPosition(_rememberPos.Checked); };
             ModernButton defSize = new ModernButton();
             defSize.Text = L.T("Wiederherstellen");
-            defSize.Size = new Size(S(150), S(30));
+            RowButton(defSize, "\uE7A7"); // Standard wiederherstellen
             AddRow(window, L.T("Standardgröße wiederherstellen"), L.T("Einstellungsfenster wieder in der Ausgangsgröße, mittig"), defSize, Row(1));
             defSize.Click += delegate { RestoreDefaultSize(); };
             if (Demo.Active) _rememberPos.Enabled = false;
@@ -556,17 +557,17 @@ namespace DockPilot
             Card backup = AddCard(page, L.T("Sichern und Wiederherstellen"), 4);
             ModernButton save = new ModernButton();
             save.Text = L.T("Sichern …");
-            save.Size = new Size(S(150), S(30));
+            RowButton(save, "\uE898"); // Sichern
             AddRow(backup, L.T("Dock und Einstellungen sichern"), L.T("Einträge, Einstellungen und eigene Symbole in eine Datei"), save, Row(0));
             save.Click += delegate { ExportBackup(); };
             ModernButton restore = new ModernButton();
             restore.Text = L.T("Wiederherstellen …");
-            restore.Size = new Size(S(150), S(30));
+            RowButton(restore, "\uE7A7"); // Sicherung wiederherstellen
             AddRow(backup, L.T("Sicherung wiederherstellen"), L.T("Ersetzt Dock und Einstellungen aus einer Sicherung"), restore, Row(1));
             restore.Click += delegate { RestoreBackup(); };
             ModernButton import = new ModernButton();
             import.Text = L.T("Importieren …");
-            import.Size = new Size(S(150), S(30));
+            RowButton(import, "\uE896"); // Importieren
             Label impLabel = AddRow(backup, L.T("RocketDock übernehmen"), L.T("Einträge und Einstellungen aus RocketDock"), import, Row(2));
             _tip.SetToolTip(impLabel, L.T("Einträge, Ordnermenüs und Einstellungen aus der Settings.ini\nvon RocketDock übernehmen."));
             import.Click += delegate
@@ -581,7 +582,7 @@ namespace DockPilot
             };
             ModernButton data = new ModernButton();
             data.Text = L.T("Öffnen");
-            data.Size = new Size(S(150), S(30));
+            RowButton(data, "\uE838"); // Ordner öffnen
             Label dataLabel = AddRow(backup, L.T("Datenordner"), L.T("Einstellungen, Einträge und eigene Symbole"), data, Row(3));
             _tip.SetToolTip(dataLabel, L.T("Einstellungen, Einträge (Dock.ini) und eigene Symbole."));
             data.Click += delegate { Shell.Open(Settings.DataDirectory, "", ""); };
@@ -694,6 +695,15 @@ namespace DockPilot
             ToggleSwitch t = new ToggleSwitch();
             t.Size = new Size(S(44), S(22));
             return t;
+        }
+
+        /// <summary>Knopf in einer Kartenzeile: 32 hoch, Breite nach Text (mindestens 96, 12 Rand), Symbol links.</summary>
+        private void RowButton(ModernButton b, string glyph)
+        {
+            b.Kind = ButtonKind.Row;
+            b.Glyph = glyph;
+            b.Height = S(32);
+            b.FitWidth(_sc);
         }
 
         private ModernButton MakeButton(string text, bool primary, Rectangle bounds)
