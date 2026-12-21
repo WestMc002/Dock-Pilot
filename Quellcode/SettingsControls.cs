@@ -118,6 +118,7 @@ namespace DockPilot
             // Knöpfe wie in einer Kartenzeile („Knopfgröße und Aussehen“ 6.): 32 hoch, mindestens 96, Symbol links
             Install.Glyph = "\uE896";  // Update installieren
             Page.Glyph = "\uE774";     // Release-Seite: Globus
+            Later.Glyph = "\uE823";    // Später: Uhr (feste Liste seit 22.12.2026)
             foreach (ModernButton b in new[] { Install, Page, Later })
             {
                 b.Kind = ButtonKind.Row;
