@@ -294,7 +294,6 @@ namespace DockPilot
         }
 
         private const int NavFull = 230, NavCompact = 68, ContentW = 580;
-        private const int MaxContentW = 860;      // breiter werden die Karten nicht, darüber steht der Inhalt mittig
 
         private void ShowUpdateBar(bool show)
         {
@@ -349,7 +348,7 @@ namespace DockPilot
 
         /// <summary>
         /// Inhalt an die Fenstergröße anpassen: Seiten füllen die Höhe (längere Seiten mit Bildlaufleiste), die Karten
-        /// wachsen bis MaxContentW in der Breite mit (Bedienelemente bleiben rechtsbündig), darüber steht der Inhalt mittig.
+        /// wachsen ohne Höchstbreite mit der Fensterbreite (Bedienelemente bleiben rechtsbündig; Regel vom 21.12.2026).
         /// </summary>
         private void LayoutContent()
         {
@@ -358,8 +357,8 @@ namespace DockPilot
             int top = S(88) + barH;
             int pageH = Math.Max(S(120), ClientSize.Height - S(234) - barH);
             int avail = ClientSize.Width - _navSpace - 2 * S(28);
-            int colW = Math.Max(S(ContentW), Math.Min(avail, S(MaxContentW)));
-            int x = _navSpace + S(28) + Math.Max(0, (avail - colW) / 2);
+            int colW = Math.Max(S(ContentW), avail);
+            int x = _navSpace + S(28);
             int margin = Math.Max(S(24), SystemInformation.VerticalScrollBarWidth + S(4));
             SuspendLayout();
             foreach (PageHost page in _pages)

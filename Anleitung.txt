@@ -149,9 +149,9 @@ Jede Einstellung ist eine Zeile: links der Name, darunter grau eine kurze
 Erklärung, rechts der Schalter bzw. die Auswahl; ein Klick auf den Namen
 schaltet einen Schalter um. Längere Seiten blättert man mit dem Mausrad.
 Das Fenster lässt sich größer ziehen und maximieren: Die Seiten werden höher,
-die Karten bis zu einer Höchstbreite breiter. Dock Pilot merkt sich die Größe
-und öffnet das Fenster mittig auf dem Bildschirm, auf dem es zuletzt war
-(nur auf diesem PC, nicht in Sicherungen). Auch die Vorschau beim
+die Karten breiter. Dock Pilot merkt sich die Größe und öffnet das Fenster
+mittig auf dem Bildschirm, auf dem es zuletzt war (nur auf diesem PC, nicht
+in Sicherungen). Auch die Vorschau beim
 Wiederherstellen einer Sicherung lässt sich größer ziehen, sie öffnet aber
 immer in der Ausgangsgröße.
 - Position: Bildschirm, Rand (oben, unten, links, rechts), Abstand, Zentrierung

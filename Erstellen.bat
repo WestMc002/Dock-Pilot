@@ -107,7 +107,7 @@ IF ERRORLEVEL 1 (ECHO Hinweis: Screenshots fehlgeschlagen - siehe Screenshots\Fe
 GOTO :PAKET
 
 REM Release-Paket fuer GitHub: ZIP (EXE, Anleitung.txt und Manual.txt) und signiertes Manifest im Ordner
-REM Release (Schluessel und Skript in ..\Signatur). Ohne Screenshots nur auf Nachfrage:
+REM Release (Schluessel und Skript in ..\Globale Signatur, frueher ..\Signatur). Ohne Screenshots nur auf Nachfrage:
 REM ohne Antwort nach 10 Sekunden Nein. Ein aelteres Paket wird ersetzt.
 :ASKPAKET
 ECHO.
@@ -121,7 +121,9 @@ IF EXIST "%PAKETDIR%\" DEL /F /Q "%PAKETDIR%\*.*" >NUL 2>&1
 IF NOT EXIST "%PAKETDIR%\" MKDIR "%PAKETDIR%"
 powershell -NoProfile -Command "Compress-Archive -LiteralPath '%EXE%','Anleitung.txt','Manual.txt' -DestinationPath '%PAKETDIR%\%PAKETNAME%' -Force"
 IF ERRORLEVEL 1 GOTO :ERR_PAKET
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\Signatur\Signieren.ps1" -Programm "%NAME%" -Version "%SHORTVER%" -Paket "%PAKETDIR%\%PAKETNAME%"
+SET "SIGNIEREN=%~dp0..\Globale Signatur\Signieren.ps1"
+IF NOT EXIST "%SIGNIEREN%" SET "SIGNIEREN=%~dp0..\Signatur\Signieren.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%SIGNIEREN%" -Programm "%NAME%" -Version "%SHORTVER%" -Paket "%PAKETDIR%\%PAKETNAME%"
 IF ERRORLEVEL 1 GOTO :ERR_PAKET
 ECHO Release-Paket erstellt und signiert: Release\%PAKETNAME%
 GOTO :NOPAKET

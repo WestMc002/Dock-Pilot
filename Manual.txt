@@ -143,9 +143,9 @@ it, "Exit" closes Dock Pilot (asking first if there are unsaved changes).
 Every setting is a row: the name on the left, a short gray explanation below
 it, the switch or choice on the right; clicking the name toggles a switch.
 Scroll longer pages with the mouse wheel.
-The window can be resized and maximized: the pages get taller, the cards wider
-up to a maximum width. Dock Pilot remembers the size and opens the window
-centered on the screen where it was last (only on this PC, not in backups).
+The window can be resized and maximized: the pages get taller, the cards wider.
+Dock Pilot remembers the size and opens the window centered on the screen
+where it was last (only on this PC, not in backups).
 The preview when restoring a backup can be resized as well, but it always
 opens in its original size.
 - Position: screen, edge (top, bottom, left, right), distance, centering

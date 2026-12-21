@@ -3,7 +3,8 @@
 // Lizenz: GNU General Public License v3.0 oder später (siehe LICENSE)
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Texte der Oberfläche nach „Sprachen › Texte und weitere Sprachen“ (Referenz KeePass Fluent Theme, L.cs).
+// Texte der Oberfläche nach „Sprachen › Texte und weitere Sprachen“ und „Einheitliche Technik in L.cs“
+// (Referenz KeePass Fluent Theme, L.cs).
 // Die Texte stehen im Code auf Deutsch: L.T("deutscher Text"), mit Platzhaltern L.F("… {0} …", wert).
 // Je Sprache eine Tabelle „deutscher Text → Übersetzung“ in einer eigenen Datei L.<Code>.cs (partial class L
 // mit einer Methode, die das Wörterbuch liefert); diese Datei enthält nur die Technik.
@@ -138,6 +139,33 @@ namespace DockPilot
         internal static string F(string de, params object[] args)
         {
             return string.Format(CultureInfo.InvariantCulture, T(de), args);
+        }
+
+        /// <summary>Schlüssel eines Tabelleneintrags mit Kontext: Kontext + U+0004 + Text (wie gettext). Für gleiche
+        /// deutsche Texte mit verschiedener Bedeutung, wenn sich der deutsche Text nicht eindeutig formulieren lässt
+        /// (Regel „Sprachen › Gleiche deutsche Texte mit verschiedener Bedeutung“). In der Tabelle: { K("Text", "Kontext"), "…" }.</summary>
+        internal static string K(string de, string kontext)
+        {
+            return string.IsNullOrEmpty(kontext) ? de : kontext + "\u0004" + de;
+        }
+
+        /// <summary>Text mit Kontext in der aktuellen Sprache; der Kontext wird nicht angezeigt.
+        /// Rückfall: Zielsprache → Englisch (beide mit Kontext) → deutscher Text.</summary>
+        internal static string T(string de, string kontext)
+        {
+            if (string.IsNullOrEmpty(kontext)) return T(de);
+            Language cur = s_cur;
+            if (de == null || cur.Map == null) return de;
+            string key = K(de, kontext), s;
+            if (cur.Map.TryGetValue(key, out s)) return s;
+            if (cur.Map != s_en && s_en.TryGetValue(key, out s)) return s;
+            return de;
+        }
+
+        /// <summary>Text mit Kontext und Platzhaltern {0}, {1} … (eigener Name, weil F("Text", "Kontext") mehrdeutig wäre).</summary>
+        internal static string FC(string de, string kontext, params object[] args)
+        {
+            return string.Format(CultureInfo.InvariantCulture, T(de, kontext), args);
         }
 
         internal static string Date(DateTime value)
