@@ -261,6 +261,12 @@ Daten
   Profile\<Name>\  die gleichen Dateien je Profil (außer "Standard")
   Symbole\         eigene Symbole (übernommene und nach Namen zugeordnete)
   Fehler.log       technische Details bei Fehlern
+  Fenster.ini      Größe des Einstellungsfensters
+Lässt sich eine dieser INI-Dateien beim Start nicht lesen, fragt Dock Pilot:
+"Neu beginnen" legt eine neue an (die alte bleibt als "<Name>-alt-<Datum>.ini"
+erhalten), "Ohne Speichern weiter" lässt die Datei bis zum nächsten Start
+unverändert, "Beenden" schließt Dock Pilot. Fehler beim Speichern werden
+gemeldet; die bisherige Datei bleibt dann erhalten.
 
 Updates
 -------
@@ -285,6 +291,10 @@ Einstellungen, kein Dialog offen); sonst wird es alle 5 Minuten erneut versucht.
 Dock Pilot startet danach von selbst neu, im Infobereich bzw. mit offenem
 Einstellungsfenster, wenn es vorher offen war. Liegt Dock Pilot unter "Programme",
 fragt Windows bei jedem Update nach Administratorrechten.
+Lässt sich Dock Pilot nach dem Update nicht starten, erscheint eine Meldung: Die
+Windows-Sicherheit kann neue, noch unbekannte Programme blockieren (Regel
+"Erweiterten Schutz gegen Ransomware verwenden", nachzulesen im Schutzverlauf).
+Das Update ist dann installiert; bitte Dock Pilot von Hand starten.
 
 Sicherheit beim Update: Jedes Update ist vom Herausgeber signiert. Dock Pilot lädt
 nur die ZIP-Datei des Releases mit dem erwarteten Namen und installiert sie nur,

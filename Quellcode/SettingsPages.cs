@@ -273,7 +273,7 @@ namespace DockPilot
             _tip.SetToolTip(packLabel, L.T("Ordner „Symbole“: Ein Bild (PNG oder ICO), das wie der Eintrag oder wie sein Programm heißt\n(z. B. „Editor.png“ oder „notepad.ico“), ersetzt das Programmsymbol. Gilt nach einem Neustart von Dock Pilot.\nHier liegen auch die aus RocketDock übernommenen Symbole."));
             pack.Click += delegate
             {
-                try { Directory.CreateDirectory(Settings.IconDirectory); } catch { }
+                try { SafeFile.CreateFolder(Settings.IconDirectory); } catch { }
                 Shell.Open(Settings.IconDirectory, "", "");
             };
             return page;

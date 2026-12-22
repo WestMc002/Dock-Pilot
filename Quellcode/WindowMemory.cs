@@ -28,7 +28,7 @@ namespace DockPilot
         public bool HasPosition;
         public int X, Y;                          // linke obere Ecke in Bildschirmpixeln (nur mit RememberPosition)
 
-        private static string FilePath
+        internal static string FilePath
         {
             get { return Path.Combine(Settings.DataDirectory, "Fenster.ini"); }
         }
@@ -51,7 +51,7 @@ namespace DockPilot
                 m.X = Ini.GetInt(v, "Links", 0, -100000, 100000);
                 m.Y = Ini.GetInt(v, "Oben", 0, -100000, 100000);
             }
-            catch { }
+            catch (Exception ex) { DataFile.Block(FilePath, ex.Message, false); } // Standardgröße, Datei bleibt unverändert
             return m;
         }
 
@@ -72,7 +72,7 @@ namespace DockPilot
                 sb.AppendLine("Links=" + X.ToString(CultureInfo.InvariantCulture));
                 sb.AppendLine("Oben=" + Y.ToString(CultureInfo.InvariantCulture));
             }
-            try { Ini.Write(FilePath, sb.ToString()); } catch { }
+            DataFile.TryWrite(FilePath, sb.ToString(), false); // nur Fenstergröße: Fehler nur ins Protokoll
         }
     }
 }

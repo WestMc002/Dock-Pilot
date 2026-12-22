@@ -187,9 +187,8 @@ namespace DockPilot
             {
                 try
                 {
-                    Directory.CreateDirectory(Settings.IconDirectory);
                     string dest = Path.Combine(Settings.IconDirectory, Path.GetFileName(file));
-                    File.Copy(file, dest, true);
+                    DataFile.Copy(file, dest, 64 * 1024 * 1024);
                     res.IconsCopied++;
                     return Path.GetFileName(file); // relativ = im Symbole-Ordner
                 }

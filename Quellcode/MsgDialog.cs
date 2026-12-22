@@ -46,6 +46,19 @@ namespace DockPilot
         public static DialogResult Show(IWin32Window owner, string text, string caption, MessageBoxButtons buttons, MessageBoxIcon icon)
         { return Show(owner, text, caption, buttons, icon, MessageBoxDefaultButton.Button1); }
 
+        /// <summary>Rückfrage mit eigenen Schaltflächen; preselect = Vorauswahl, gilt auch für Esc und X.</summary>
+        public static DialogResult ShowChoice(string text, string[] labels, DialogResult[] results, int preselect, MessageBoxIcon icon)
+        {
+            try
+            {
+                using (MsgDialog d = new MsgDialog(text, MessageBoxButtons.OK, icon,
+                    preselect == 2 ? MessageBoxDefaultButton.Button3 : preselect == 1 ? MessageBoxDefaultButton.Button2 : MessageBoxDefaultButton.Button1,
+                    true, labels, results))
+                    return d.ShowDialog();
+            }
+            catch { return results[preselect]; }
+        }
+
         public static DialogResult Show(IWin32Window owner, string text, string caption, MessageBoxButtons buttons,
             MessageBoxIcon icon, MessageBoxDefaultButton def)
         {
@@ -81,7 +94,8 @@ namespace DockPilot
         private Rectangle _signRect;
         private bool _chosen; // Schaltfläche oder Esc gewählt (sonst wurde mit X geschlossen)
 
-        public MsgDialog(string text, MessageBoxButtons buttons, MessageBoxIcon icon, MessageBoxDefaultButton def, bool standalone)
+        public MsgDialog(string text, MessageBoxButtons buttons, MessageBoxIcon icon, MessageBoxDefaultButton def, bool standalone,
+            string[] labels = null, DialogResult[] results = null)
         {
             using (Graphics g = CreateGraphics()) k = g.DpiX / 96f;
             Palette p = Theme.Current;
@@ -111,7 +125,12 @@ namespace DockPilot
             }
 
             // Schaltflächen in Windows-Reihenfolge; Esc bzw. X wie bei Windows
-            switch (buttons)
+            if (labels != null)
+            {
+                for (int i = 0; i < labels.Length; i++) AddButton(labels[i], results[i]);
+                _escapeResult = results[def == MessageBoxDefaultButton.Button3 ? 2 : def == MessageBoxDefaultButton.Button2 ? 1 : 0];
+            }
+            else switch (buttons)
             {
                 case MessageBoxButtons.OKCancel:
                     AddButton(L.T("OK"), DialogResult.OK); AddButton(L.T("Abbrechen"), DialogResult.Cancel);
@@ -144,6 +163,9 @@ namespace DockPilot
             string body = (text ?? "").Replace("\r\n", "\n").Replace("\n", Environment.NewLine);
             int natural = TextRenderer.MeasureText(body, font, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPrefix).Width;
             int clientW = Math.Max(S(420), Math.Min(S(600), textLeft + natural + pad));
+            int buttonsW = 2 * pad - S(10);
+            foreach (ModernButton b in _buttons) buttonsW += ModernButton.PreferredWidth(b.Text, null, ButtonKind.Footer, k) + S(10);
+            clientW = Math.Max(clientW, buttonsW); // lange eigene Schaltflächen
             int textW = clientW - textLeft - pad;
             Size ts = TextRenderer.MeasureText(body, font, new Size(textW, int.MaxValue), flags);
 

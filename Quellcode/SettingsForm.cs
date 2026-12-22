@@ -810,8 +810,15 @@ namespace DockPilot
             // „Mit Windows starten“ nur übernehmen, wenn es auf der Seite umgeschaltet wurde (das Tray-Menü stellt es sofort um)
             bool autoChanged = _autostart.Checked != _autostartLoaded;
             bool autoWanted = _autostart.Checked;
+            // erst schreiben: Bei einem Fehler bleibt alles beim Alten und das Fenster offen
+            try { _edit.SaveOrThrow(); }
+            catch (Exception ex)
+            {
+                Log.Write("Einstellungen speichern", ex);
+                ShowStatus(L.F("Nicht gespeichert: {0}", ex.Message), StatusKind.Error);
+                return;
+            }
             _original.CopyFrom(_edit);
-            _original.Save();
             // gespeichert: Das Dock nimmt wieder die gespeicherten Einstellungen (gleicher Stand wie die Vorschau)
             _liveSnap = null;
             if (Live != null) Live(null);

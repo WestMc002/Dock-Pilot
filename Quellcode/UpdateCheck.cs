@@ -10,7 +10,9 @@ using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -1104,13 +1106,68 @@ namespace DockPilot
         // Ergebnis bis 1.70: eine gemeinsame Datei (nur noch, wenn ein altes Skript die neue EXE startet oder eine
         // Wiederherstellung eine ältere EXE zurückbringt). Ab 1.71 je Installationsziel und Versuch eine eigene Datei;
         // die Versuchskennung (32 Hex-Zeichen) gibt der Neustart mit --nach-update weiter.
-        private static string LogFor(string attemptId) { return Path.Combine(Folder, "Update-" + TargetId + "-" + attemptId + ".log"); }
+        private static string LogFor(string attemptId) { return Path.Combine(BaseFor(attemptId), "Update-" + TargetId + "-" + attemptId + ".log"); }
         // Startbestätigung für den Neustarthelfer (Prozess-ID des erhöhten Skripts oder „ABBRUCH“), Bereitschaft des
         // Helfers, Empfangsbestätigung und Freigabe für das erhöhte Skript – je Versuch
-        private static string StartFileFor(string attemptId) { return Path.Combine(Folder, TargetId + "-" + attemptId + ".start"); }
-        private static string ReadyFileFor(string attemptId) { return Path.Combine(Folder, TargetId + "-" + attemptId + ".bereit"); }
-        private static string ReleaseFileFor(string attemptId) { return Path.Combine(Folder, TargetId + "-" + attemptId + ".freigabe"); }
-        private static string AckFileFor(string attemptId) { return Path.Combine(Folder, TargetId + "-" + attemptId + ".empfangen"); }
+        private static string StartFileFor(string attemptId) { return Path.Combine(BaseFor(attemptId), TargetId + "-" + attemptId + ".start"); }
+        private static string ReadyFileFor(string attemptId) { return Path.Combine(BaseFor(attemptId), TargetId + "-" + attemptId + ".bereit"); }
+        private static string ReleaseFileFor(string attemptId) { return Path.Combine(BaseFor(attemptId), TargetId + "-" + attemptId + ".freigabe"); }
+        private static string AckFileFor(string attemptId) { return Path.Combine(BaseFor(attemptId), TargetId + "-" + attemptId + ".empfangen"); }
+
+        // --- Vorbereitung mit Administratorrechten (Befund P2 vom 22.12.2026, ab 1.110) ----------------------------
+        // Läuft Dock Pilot selbst mit Administratorrechten (nur AlwaysElevated), schreibt es nichts in den Temp-Ordner: Er
+        // kann umgeleitet sein. Paket, Manifest, Skript, Steuerdateien und Ergebnis liegen dann in einem eigenen Ordner je
+        // Versuch direkt unter %ProgramData%, den nur Administratoren und SYSTEM öffnen können. Niemand mit weniger Rechten
+        // kann ihn oder einen Ordner darüber austauschen, deshalb genügen darin gewöhnliche Pfade.
+        // Der Name darf nicht mit „DockPilot-Update-“ beginnen: Solche Ordner räumt das Update-Skript auf.
+
+        private static string PrepPrefix { get { return "DockPilot-Vorbereitung-" + TargetId + "-"; } }
+
+        private static string PrepFolder(string attemptId)
+        {
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), PrepPrefix + attemptId);
+        }
+
+        /// <summary>Ordner für Steuerdateien und Ergebnis eines Versuchs: normal der Temp-Ordner, erhöht der geschützte.</summary>
+        private static string BaseFor(string attemptId) { return Autostart.IsElevated ? PrepFolder(attemptId) : Folder; }
+
+        /// <summary>Geschützten Ordner dieses Versuchs anlegen, gleich mit den Rechten; ältere als ein Tag vorher entfernen.</summary>
+        private static string CreatePrepFolder(string attemptId)
+        {
+            string root = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+            try
+            {
+                foreach (string old in Directory.GetDirectories(root, PrepPrefix + "*"))
+                    if (Directory.GetLastWriteTimeUtc(old) < DateTime.UtcNow.AddDays(-1)) DeletePrepFolder(old);
+            }
+            catch { }
+            SecurityIdentifier admins = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+            SecurityIdentifier system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+            DirectorySecurity security = new DirectorySecurity();
+            security.SetAccessRuleProtection(true, false);
+            security.SetOwner(admins);
+            foreach (SecurityIdentifier sid in new SecurityIdentifier[] { admins, system })
+                security.AddAccessRule(new FileSystemAccessRule(sid, FileSystemRights.FullControl,
+                    InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+            string dir = PrepFolder(attemptId);
+            if (Directory.Exists(dir) || File.Exists(dir)) throw new IOException(dir);
+            Directory.CreateDirectory(dir, security);
+            if (!IsProtectedFolder(dir)) throw new IOException(dir);
+            return dir;
+        }
+
+        /// <summary>Keine Verknüpfung und Besitzer Administratoren oder SYSTEM? (Unter %ProgramData% darf jeder Ordner anlegen.)</summary>
+        private static bool IsProtectedFolder(string dir)
+        {
+            if ((File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0) return false;
+            SecurityIdentifier owner = (SecurityIdentifier)Directory.GetAccessControl(dir, AccessControlSections.Owner).GetOwner(typeof(SecurityIdentifier));
+            return owner.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid) || owner.IsWellKnown(WellKnownSidType.LocalSystemSid);
+        }
+
+        private static void DeletePrepFolder(string dir)
+        {
+            try { if (Directory.Exists(dir) && IsProtectedFolder(dir)) Directory.Delete(dir, true); } catch { }
+        }
 
         /// <summary>Startzeit dieser Instanz (UTC-Ticks): Die Skripte erkennen die alte Instanz an Prozess-ID und Startzeit.</summary>
         private static long ProcessStartTicks
@@ -1229,14 +1286,15 @@ namespace DockPilot
             if (blocker != null) throw new Exception(blocker);
             if (ScriptRunning()) throw new Exception(Running);
             PrepareTls();
-            Directory.CreateDirectory(Folder);
+            if (!Autostart.IsElevated) Directory.CreateDirectory(Folder); // erhöht nie in den Temp-Ordner schreiben
             // Aufräumen nur unter der Sperre des Installationsziels; ist sie belegt, läuft gerade ein Update
             if (!WithTargetLock(CleanupLocked)) throw new Exception(Running);
             if (PendingRestore() != null) throw new Exception(PendingText);
             // eigener Arbeitsordner je Versuch; der Name beginnt mit der Zielkennung, damit die Sperrprüfung nur Ordner
             // dieses Installationsziels betrachtet
             string attemptId = Guid.NewGuid().ToString("N");
-            string attempt = Path.Combine(Folder, TargetId + "-" + attemptId);
+            // (erhöht: Unterordner des geschützten Ordners, weil der Neustarthelfer ihn am Ende löscht, das Ergebnis aber bleibt)
+            string attempt = Autostart.IsElevated ? Path.Combine(CreatePrepFolder(attemptId), "Paket") : Path.Combine(Folder, TargetId + "-" + attemptId);
             Directory.CreateDirectory(attempt);
             string zip = Path.Combine(attempt, AssetName(release.Version));
             // Download begrenzen: höchstens die von GitHub genannte Größe, in jedem Fall höchstens 64 MB
@@ -1296,6 +1354,7 @@ namespace DockPilot
             Var(vars, "Log", logFile);
             vars.Append("$LegacyFallback = $false\n");
             Var(vars, "AttemptId", attemptId);
+            StartTexts(vars);
             Var(vars, "ReleaseId", attemptId);
             Var(vars, "ReleaseFile", elevated ? ReleaseFileFor(attemptId) : "");
             vars.Append("$ProcessStart = ").Append(ProcessStartTicks).Append("\n");
@@ -1392,15 +1451,29 @@ namespace DockPilot
 
         private static bool WriteStartFile(string file, string text)
         {
+            string tmp = null;
+            bool own = false;
             try
             {
-                string tmp = file + ".tmp";
-                File.WriteAllText(tmp, text, new UTF8Encoding(false));
-                if (File.Exists(file)) File.Delete(file);
-                File.Move(tmp, file);
+                // zufälliger Name mit CreateNew, schließen, dann umbenennen („Eigene Dateien speichern“, Ausnahme Startdatei:
+                // der Neustarthelfer liest sie, sobald sie erscheint). Mit Administratorrechten liegt sie im geschützten Ordner (BaseFor).
+                tmp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                byte[] data = new UTF8Encoding(false).GetBytes(text);
+                using (FileStream fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    own = true;
+                    fs.Write(data, 0, data.Length);
+                    fs.Flush(true);
+                }
+                if (File.Exists(file)) File.Replace(tmp, file, null);
+                else File.Move(tmp, file);
                 return true;
             }
-            catch { return false; }
+            catch
+            {
+                if (own) try { File.Delete(tmp); } catch { }
+                return false;
+            }
         }
 
         private static Process StartRestartHelper(int pid, string attempt, string exe, string work, string attemptId,
@@ -1420,6 +1493,9 @@ namespace DockPilot
             Var(r, "ReadyFile", readyFile);
             Var(r, "AckFile", ackFile);
             r.Append("$Tray = $").Append(tray ? "true" : "false").Append("\n");
+            // erhöht: Add-Type übersetzt über Dateien im Temp-Ordner, dafür den geschützten Ordner nehmen
+            StartTexts(r);
+            Var(r, "SafeTemp", Autostart.IsElevated ? BaseFor(attemptId) : "");
             return Process.Start(PowerShell(r + RestartScript));
         }
 
@@ -1785,6 +1861,7 @@ namespace DockPilot
             // und eigener Ergebnisdatei, sonst ohne Kennung; das Ergebnis zeigt dann das Skript selbst an (die gemeinsame
             // Update.log wird nicht mehr beschrieben)
             Var(vars, "AttemptId", attemptId);
+            StartTexts(vars);
             vars.Append("$LegacyFallback = $true\n");
             Var(vars, "ReleaseId", attemptId);
             Var(vars, "ReleaseFile", elevated ? ReleaseFileFor(attemptId) : "");
@@ -1800,9 +1877,10 @@ namespace DockPilot
             vars.Append("$Tray = $").Append(tray ? "true" : "false").Append("\n");
             // Reparatur-Skript als Datei im Temp-Ordner, auf der Befehlszeile nur Lader, Werte und SHA-256 (wie beim
             // Update): Ein Austausch der Datei bleibt wirkungslos, und die Befehlszeile bleibt auch bei langen Pfaden kurz.
-            Directory.CreateDirectory(Folder);
+            // Mit Administratorrechten im geschützten Ordner statt im Temp-Ordner (Befund P2, ab 1.110).
+            if (Autostart.IsElevated) CreatePrepFolder(attemptId); else Directory.CreateDirectory(Folder);
             byte[] body = new UTF8Encoding(false).GetBytes(Compact(RepairScript));
-            string scriptFile = Path.Combine(Folder, "Reparatur-Skript-" + Guid.NewGuid().ToString("N") + ".txt");
+            string scriptFile = Path.Combine(BaseFor(attemptId), "Reparatur-Skript-" + Guid.NewGuid().ToString("N") + ".txt");
             File.WriteAllBytes(scriptFile, body);
             string scriptHash;
             using (SHA256 sha = SHA256.Create()) scriptHash = BitConverter.ToString(sha.ComputeHash(body)).Replace("-", "");
@@ -1885,6 +1963,13 @@ namespace DockPilot
                 compact.Append(line).Append('\n');
             }
             return compact.ToString();
+        }
+
+        /// <summary>Texte für den Fall, dass sich Dock Pilot nach dem Update nicht starten lässt (Start-Program in den Skripten).</summary>
+        private static void StartTexts(StringBuilder sb)
+        {
+            Var(sb, "MsgDone", L.T("Das Update ist installiert."));
+            Var(sb, "MsgStart", L.T("Dock Pilot konnte nicht neu starten, vielleicht hat Windows-Sicherheit den Start blockiert. Bitte Dock Pilot von Hand starten."));
         }
 
         /// <summary>Variable für das Skript als PowerShell-Text in einfachen Anführungszeichen.</summary>
@@ -2026,8 +2111,11 @@ namespace DockPilot
         public static string LastResult(string attemptId)
         {
             string file = IsAttemptId(attemptId) ? LogFor(attemptId) : LogFile;
+            bool delete = !Autostart.IsElevated, prep = Autostart.IsElevated && IsAttemptId(attemptId);
             try
             {
+                // Update von einer Version bis 1.109: Ergebnis noch im Temp-Ordner; erhöht dort nur lesen
+                if (prep && !File.Exists(file)) file = Path.Combine(Folder, Path.GetFileName(file));
                 if (!File.Exists(file)) return null;
                 string text;
                 using (FileStream fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
@@ -2035,7 +2123,8 @@ namespace DockPilot
                     if (fs.Length > 16 * 1024) text = "FEHLER Ergebnis des Updates unlesbar (Update.log zu groß).";
                     else text = Encoding.UTF8.GetString(ReadLimited(fs, 16 * 1024)).Trim().TrimStart('\uFEFF');
                 }
-                try { File.Delete(file); } catch { }
+                if (delete) try { File.Delete(file); } catch { }
+                if (prep) DeletePrepFolder(PrepFolder(attemptId));
                 return text;
             }
             catch { return null; }
@@ -2049,7 +2138,10 @@ namespace DockPilot
 # Startzeit ueber OpenProcess 0x1000 und GetProcessTimes (ab 1.99, globale Vorgabe vom 08.12.2026): Process.StartTime
 # braucht vollen Zugriff und scheitert ohne Adminrechte bei einer alten Instanz mit Adminrechten, die dann faelschlich
 # als laufend galt. Gehoert die Prozess-ID inzwischen einem anderen Programm, ist die alte Instanz beendet.
+# Mit Administratorrechten nicht noetig (Startzeit ist lesbar) und nicht erlaubt: Add-Type uebersetzt ueber Dateien im
+# Temp-Ordner des Benutzers, die jedes seiner Programme austauschen koennte (ab 1.110)
 function Get-OldStartTicks {
+  if ($Elevated) { return $null }
   try {
     if (-not ('DockPilotStartzeit.Zeit' -as [type])) {
       $sz = '[DllImport(""kernel32.dll"")] public static extern IntPtr OpenProcess(int access, bool inherit, int pid); [DllImport(""kernel32.dll"")] public static extern bool CloseHandle(IntPtr handle); [DllImport(""kernel32.dll"")] public static extern bool GetProcessTimes(IntPtr handle, out long creation, out long exit, out long kernel, out long user);'
@@ -2099,7 +2191,7 @@ function Publish-WorkResult([string]$text) {
 }
 # Ergebnis dieses Versuchs selbst anzeigen (fuer wiederhergestellte Fassungen ohne Versuchskennung): hoechstens 16 KB
 # aus der eigenen Ergebnisdatei, ohne die gemeinsame Update.log anzufassen
-function Show-Result {
+function Show-Result([bool]$failed) {
   $text = $null
   try {
     $fs = [System.IO.File]::Open($Log, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
@@ -2113,6 +2205,11 @@ function Show-Result {
   if (-not $text) { $text = 'OFFEN Ergebnis des Updates unbekannt.' }
   $icon = 'Warning'
   if ($text -match '^OK ') { $icon = 'Information' }
+  if ($failed) {
+    if ($icon -eq 'Information') { $text = $MsgDone }
+    $text += ""`n`n"" + $MsgStart
+    $icon = 'Warning'
+  }
   $text = $text -replace '^(OK|FEHLER|ZURUECK|OFFEN) ', ''
   try {
     Add-Type -AssemblyName System.Windows.Forms
@@ -2125,14 +2222,25 @@ function Show-Result {
 function Start-Program([bool]$tray) {
   $modern = $true
   if ($LegacyFallback) { try { $modern = ([Version][System.Diagnostics.FileVersionInfo]::GetVersionInfo($Exe).FileVersion) -ge [Version]'1.71' } catch { $modern = $false } }
-  if ($modern -and $AttemptId) {
+  $a = @()
+  $own = $modern -and $AttemptId
+  if ($own) {
     $a = @('--nach-update', $AttemptId)
-    if ($tray) { $a += '/tray' }
-    Start-Process -FilePath $Exe -ArgumentList $a
-    return
   }
-  if ($tray) { Start-Process -FilePath $Exe -ArgumentList @('/tray') } else { Start-Process -FilePath $Exe }
-  Show-Result
+  if ($tray) { $a += '/tray' }
+  $s = @{ FilePath = $Exe; PassThru = $true; ErrorAction = 'Stop' }
+  if ($a.Count -gt 0) { $s.ArgumentList = $a }
+  # Start gescheitert (z. B. von Windows-Sicherheit blockiert, ab 1.110) oder gleich wieder beendet, ohne das Ergebnis
+  # abzuholen: selbst melden, sonst waere Dock Pilot nach dem Update ohne Hinweis weg. Kein weiterer Startversuch.
+  $ok = $true
+  $p = $null
+  try { $p = Start-Process @s } catch { $ok = $false }
+  if ($ok -and $own) {
+    try {
+      if ($p.WaitForExit(5000) -and (Test-Path -LiteralPath $Log) -and -not (Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($Exe)) -ErrorAction SilentlyContinue)) { $ok = $false }
+    } catch {}
+  }
+  if (-not $own -or -not $ok) { Show-Result (-not $ok) }
 }
 $ErrorActionPreference = 'Stop'
 # geschuetzten Arbeitsordner anlegen: Besitzer Administratoren, schreiben nur SYSTEM und Administratoren, lesen angemeldete Benutzer
@@ -2544,7 +2652,10 @@ if (-not $Elevated -and -not $noRestart) {
 # Startzeit ueber OpenProcess 0x1000 und GetProcessTimes (ab 1.99, globale Vorgabe vom 08.12.2026): Process.StartTime
 # braucht vollen Zugriff und scheitert ohne Adminrechte bei einer alten Instanz mit Adminrechten, die dann faelschlich
 # als laufend galt. Gehoert die Prozess-ID inzwischen einem anderen Programm, ist die alte Instanz beendet.
+# Mit Administratorrechten nicht noetig (Startzeit ist lesbar) und nicht erlaubt: Add-Type uebersetzt ueber Dateien im
+# Temp-Ordner des Benutzers, die jedes seiner Programme austauschen koennte (ab 1.110)
 function Get-OldStartTicks {
+  if ($Elevated) { return $null }
   try {
     if (-not ('DockPilotStartzeit.Zeit' -as [type])) {
       $sz = '[DllImport(""kernel32.dll"")] public static extern IntPtr OpenProcess(int access, bool inherit, int pid); [DllImport(""kernel32.dll"")] public static extern bool CloseHandle(IntPtr handle); [DllImport(""kernel32.dll"")] public static extern bool GetProcessTimes(IntPtr handle, out long creation, out long exit, out long kernel, out long user);'
@@ -2594,7 +2705,7 @@ function Publish-WorkResult([string]$text) {
 }
 # Ergebnis dieses Versuchs selbst anzeigen (fuer wiederhergestellte Fassungen ohne Versuchskennung): hoechstens 16 KB
 # aus der eigenen Ergebnisdatei, ohne die gemeinsame Update.log anzufassen
-function Show-Result {
+function Show-Result([bool]$failed) {
   $text = $null
   try {
     $fs = [System.IO.File]::Open($Log, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
@@ -2608,6 +2719,11 @@ function Show-Result {
   if (-not $text) { $text = 'OFFEN Ergebnis des Updates unbekannt.' }
   $icon = 'Warning'
   if ($text -match '^OK ') { $icon = 'Information' }
+  if ($failed) {
+    if ($icon -eq 'Information') { $text = $MsgDone }
+    $text += ""`n`n"" + $MsgStart
+    $icon = 'Warning'
+  }
   $text = $text -replace '^(OK|FEHLER|ZURUECK|OFFEN) ', ''
   try {
     Add-Type -AssemblyName System.Windows.Forms
@@ -2620,14 +2736,25 @@ function Show-Result {
 function Start-Program([bool]$tray) {
   $modern = $true
   if ($LegacyFallback) { try { $modern = ([Version][System.Diagnostics.FileVersionInfo]::GetVersionInfo($Exe).FileVersion) -ge [Version]'1.71' } catch { $modern = $false } }
-  if ($modern -and $AttemptId) {
+  $a = @()
+  $own = $modern -and $AttemptId
+  if ($own) {
     $a = @('--nach-update', $AttemptId)
-    if ($tray) { $a += '/tray' }
-    Start-Process -FilePath $Exe -ArgumentList $a
-    return
   }
-  if ($tray) { Start-Process -FilePath $Exe -ArgumentList @('/tray') } else { Start-Process -FilePath $Exe }
-  Show-Result
+  if ($tray) { $a += '/tray' }
+  $s = @{ FilePath = $Exe; PassThru = $true; ErrorAction = 'Stop' }
+  if ($a.Count -gt 0) { $s.ArgumentList = $a }
+  # Start gescheitert (z. B. von Windows-Sicherheit blockiert, ab 1.110) oder gleich wieder beendet, ohne das Ergebnis
+  # abzuholen: selbst melden, sonst waere Dock Pilot nach dem Update ohne Hinweis weg. Kein weiterer Startversuch.
+  $ok = $true
+  $p = $null
+  try { $p = Start-Process @s } catch { $ok = $false }
+  if ($ok -and $own) {
+    try {
+      if ($p.WaitForExit(5000) -and (Test-Path -LiteralPath $Log) -and -not (Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($Exe)) -ErrorAction SilentlyContinue)) { $ok = $false }
+    } catch {}
+  }
+  if (-not $own -or -not $ok) { Show-Result (-not $ok) }
 }
 $code = $null
 try {
@@ -2934,7 +3061,7 @@ function Publish-WorkResult([string]$text) {
 }
 # Ergebnis dieses Versuchs selbst anzeigen (fuer wiederhergestellte Fassungen ohne Versuchskennung): hoechstens 16 KB
 # aus der eigenen Ergebnisdatei, ohne die gemeinsame Update.log anzufassen
-function Show-Result {
+function Show-Result([bool]$failed) {
   $text = $null
   try {
     $fs = [System.IO.File]::Open($Log, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::Read)
@@ -2948,6 +3075,11 @@ function Show-Result {
   if (-not $text) { $text = 'OFFEN Ergebnis des Updates unbekannt.' }
   $icon = 'Warning'
   if ($text -match '^OK ') { $icon = 'Information' }
+  if ($failed) {
+    if ($icon -eq 'Information') { $text = $MsgDone }
+    $text += ""`n`n"" + $MsgStart
+    $icon = 'Warning'
+  }
   $text = $text -replace '^(OK|FEHLER|ZURUECK|OFFEN) ', ''
   try {
     Add-Type -AssemblyName System.Windows.Forms
@@ -2959,17 +3091,40 @@ function Show-Result {
 # gemeinsame Update.log der aelteren Fassungen wird nicht mehr beschrieben (parallele Versuche ueberschreiben sich nicht).
 function Start-Program([bool]$tray) {
   $modern = $true
-  if ($LegacyFallback) { try { $modern = ([Version][System.Diagnostics.FileVersionInfo]::GetVersionInfo($Exe).FileVersion) -ge [Version]'1.71' } catch { $modern = $false } }
-  if ($modern -and $AttemptId) {
+  # erhoeht liegt das Ergebnis im geschuetzten Ordner, den erst 1.110 kennt; aeltere Fassungen: hier anzeigen
+  $min = '1.71'
+  if ($SafeTemp) { $min = '1.110' }
+  if ($LegacyFallback) { try { $modern = ([Version][System.Diagnostics.FileVersionInfo]::GetVersionInfo($Exe).FileVersion) -ge [Version]$min } catch { $modern = $false } }
+  $a = @()
+  $own = $modern -and $AttemptId
+  if ($own) {
     $a = @('--nach-update', $AttemptId)
-    if ($tray) { $a += '/tray' }
-    Start-Process -FilePath $Exe -ArgumentList $a
-    return
   }
-  if ($tray) { Start-Process -FilePath $Exe -ArgumentList @('/tray') } else { Start-Process -FilePath $Exe }
-  Show-Result
+  if ($tray) { $a += '/tray' }
+  $s = @{ FilePath = $Exe; PassThru = $true; ErrorAction = 'Stop' }
+  if ($a.Count -gt 0) { $s.ArgumentList = $a }
+  # Start gescheitert (z. B. von Windows-Sicherheit blockiert, ab 1.110) oder gleich wieder beendet, ohne das Ergebnis
+  # abzuholen: selbst melden, sonst waere Dock Pilot nach dem Update ohne Hinweis weg. Kein weiterer Startversuch.
+  $ok = $true
+  $p = $null
+  try { $p = Start-Process @s } catch { $ok = $false }
+  if ($ok -and $own) {
+    try {
+      if ($p.WaitForExit(5000) -and (Test-Path -LiteralPath $Log) -and -not (Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($Exe)) -ErrorAction SilentlyContinue)) { $ok = $false }
+    } catch {}
+  }
+  if (-not $own -or -not $ok) { Show-Result (-not $ok) }
 }
 $ErrorActionPreference = 'SilentlyContinue'
+# Laeuft der Helfer mit Administratorrechten (keine normalen Rechte auf diesem System), uebersetzt Add-Type im geschuetzten
+# Ordner statt im Temp-Ordner. Beide Typen vor dem Neustart laden, dann die Umgebung zuruecksetzen: Dock Pilot erbt sie.
+$oldTemp = $env:TEMP
+$oldTmp = $env:TMP
+if ($SafeTemp) {
+  $env:TEMP = $SafeTemp
+  $env:TMP = $SafeTemp
+  [void](Get-OldStartTicks)
+}
 # Startbestaetigung abwarten: Dock Pilot schreibt nach dem Start des erhoehten Skripts dessen Prozess-ID in $StartFile
 # (oder ABBRUCH). Endet Dock Pilot ohne Bestaetigung bzw. kommt ABBRUCH, wurde nichts Erhoehtes gestartet: beenden.
 $Installer = 0
@@ -3001,6 +3156,10 @@ try {
   $hInst = $k32::OpenProcess(0x00101000, $false, $Installer)
   if ($hInst -eq [IntPtr]::Zero) { $waitNote = 'Kein Zugriff auf das Update (Windows-Fehler ' + [System.Runtime.InteropServices.Marshal]::GetLastWin32Error() + '), Rueckfall auf die Prozess-ID.' }
 } catch { $waitNote = 'Warten ueber Handle nicht moeglich, Rueckfall auf die Prozess-ID: ' + $_.Exception.Message }
+if ($SafeTemp) {
+  $env:TEMP = $oldTemp
+  $env:TMP = $oldTmp
+}
 # Startzeit des erhoehten Skripts merken (ueber den Handle bzw. OpenProcess 0x1000), damit im Rueckfall auf die
 # Prozess-ID ein Prozess mit anderer Startzeit nicht als das Update gilt
 function Get-StartTicks([IntPtr]$h) {

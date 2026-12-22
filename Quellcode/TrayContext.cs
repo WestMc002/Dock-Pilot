@@ -45,17 +45,31 @@ namespace DockPilot
             GC.KeepAlive(h);
 
             Theme.Accent = Theme.SystemAccent;
+            DataFile.Report = delegate (string text)
+            {
+                try
+                {
+                    _invoker.BeginInvoke((MethodInvoker)delegate
+                    {
+                        MessageBox.Show(text, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    });
+                }
+                catch { }
+            };
             _settings = Settings.Load();
             if (!Demo.Active) L.Set(_settings.Language);
             if (_settings.Profile.Length > 0 && !Directory.Exists(DockStore.DirectoryOf(_settings.Profile))) _settings.Profile = ""; // Profilordner fehlt
             DockStore.Profile = _settings.Profile;
             _appIcon = LoadIcon(32);
             _trayIcon = LoadIcon(SystemInformation.SmallIconSize.Width);
-            Autostart.UpdateMovedPath();
+            // Einstellungen nicht geladen: Autostart, alte Aufgabe und automatische Updates bleiben, wie sie sind
+            if (!DataFile.SettingsBlocked) Autostart.UpdateMovedPath();
 
             // Erster Start: RocketDock gefunden? Dann anbieten, alles zu übernehmen
             List<DockItem> items = DockStore.Load();
-            bool firstStart = !DockStore.Exists;
+            bool unread = DataFile.IsBlocked(DockStore.FilePath);
+            if (unread && items.Count == 0) items = DefaultItems(); // „Ohne Speichern weiter“: nur bis zum Beenden
+            bool firstStart = !unread && !DockStore.Exists;
             if (firstStart)
             {
                 string rd = RocketDockImport.Find();
@@ -125,7 +139,7 @@ namespace DockPilot
                 catch { }
             }, null, -1, false);
 
-            if (_settings.FirstRun)
+            if (_settings.FirstRun && !DataFile.SettingsBlocked)
             {
                 _settings.FirstRun = false;
                 _settings.Save();
@@ -181,7 +195,7 @@ namespace DockPilot
             {
                 bool atStart = _updateTimer.Interval != 6 * 60 * 60 * 1000;
                 _updateTimer.Interval = 6 * 60 * 60 * 1000;
-                if (Demo.Active || !_settings.UpdateCheck) return;
+                if (Demo.Active || !_settings.UpdateCheck || DataFile.SettingsBlocked) return;
                 if (atStart || Updater.Due(_settings))
                     Updater.CheckAsync(_settings, _invoker, false, delegate { TryAutoUpdate(); });
             };
@@ -252,7 +266,7 @@ namespace DockPilot
         /// </summary>
         private void CheckOldTask()
         {
-            if (Demo.Active || _settings.KeepOldTask) return;
+            if (Demo.Active || _settings.KeepOldTask || DataFile.SettingsBlocked) return;
             ThreadPool.QueueUserWorkItem(delegate
             {
                 OldTask task = Autostart.QueryOldTask();
@@ -341,7 +355,8 @@ namespace DockPilot
         private static List<DockItem> LoadItems(int number)
         {
             List<DockItem> items = DockStore.Load(number);
-            if (items.Count == 0 && !DockStore.ExistsFor(number))
+            // nicht lesbar: auch hier etwas zeigen, gespeichert wird es nicht (DataFile)
+            if (items.Count == 0 && (!DockStore.ExistsFor(number) || DataFile.IsBlocked(DockStore.FileFor(number))))
             {
                 if (number == 1) items = DefaultItems();
                 else items.Add(new DockItem { Title = "Explorer", Command = "explorer.exe", Icon = Environment.ExpandEnvironmentVariables(@"%SystemRoot%\explorer.exe") });
@@ -388,11 +403,11 @@ namespace DockPilot
             try
             {
                 string dir = DockStore.DirectoryOf(name);
-                Directory.CreateDirectory(dir);
+                SafeFile.CreateFolder(dir);
                 for (int n = 1; n <= Settings.ExtraDocks + 1; n++)
                 {
                     string from = DockStore.FileFor(n);
-                    if (File.Exists(from)) File.Copy(from, Path.Combine(dir, Path.GetFileName(from)), true);
+                    if (File.Exists(from)) DataFile.Copy(from, Path.Combine(dir, Path.GetFileName(from)), DataFile.MaxIni);
                 }
             }
             catch (Exception ex)
@@ -423,7 +438,7 @@ namespace DockPilot
         /// </summary>
         private void TryAutoUpdate()
         {
-            if (Demo.Active || !_settings.UpdateCheck || !_settings.AutoInstall) return;
+            if (Demo.Active || !_settings.UpdateCheck || !_settings.AutoInstall || DataFile.SettingsBlocked) return;
             // läuft Dock Pilot mit Administratorrechten: mit normalen Rechten neu starten und dort installieren
             // (nie nach „--aktualisieren“, damit sich nichts im Kreis startet)
             bool restart = !Program.InstallNow && Updater.OnlyElevationBlocks();

@@ -247,6 +247,12 @@ Data
   Profile\<Name>\  the same files per profile (except "Default")
   Symbole\         custom icons (imported and assigned by name)
   Fehler.log       technical details on errors (in German)
+  Fenster.ini      size of the settings window
+If one of these INI files cannot be read at startup, Dock Pilot asks: "Start
+over" creates a new one (the old one is kept as "<Name>-alt-<date>.ini"),
+"Continue without saving" leaves the file unchanged until the next start,
+"Exit" closes Dock Pilot. Errors when saving are reported; the previous file
+is kept in that case.
 
 Updates
 -------
@@ -271,6 +277,10 @@ otherwise it tries again every 5 minutes. Dock Pilot then restarts by itself,
 in the notification area or with the settings window open if it was open
 before. If Dock Pilot is located under "Program Files", Windows asks for
 administrator rights with every update.
+If Dock Pilot cannot be started after the update, a message appears: Windows
+Security may block new programs it does not know yet (rule "Use advanced
+protection against ransomware", listed in the protection history). The update
+is installed in that case; please start Dock Pilot manually.
 
 Update security: every update is signed by the publisher. Dock Pilot only
 downloads the release's ZIP file with the expected name and only installs it

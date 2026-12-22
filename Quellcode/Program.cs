@@ -40,7 +40,7 @@ namespace DockPilot
             }
 
             // Sprache für Meldungen vor dem Start des Docks (die Einstellung liest TrayContext erneut)
-            try { L.Set(Settings.Load().Language); }
+            try { L.Set(Settings.LoadFrom(Settings.DataPath).Language); }
             catch { L.Set(L.AutoSetting); }
 
             // Neustart durch das Update-Skript: warten, bis sich die alte Instanz beendet hat
@@ -113,6 +113,9 @@ namespace DockPilot
                 {
                     Log(e.ExceptionObject as Exception);
                 };
+                // Einstellungen und Einträge lesbar? Sonst fragen, bevor irgendetwas geschrieben wird
+                Theme.Accent = Theme.SystemAccent;
+                if (!DataFile.CheckAtStart()) return 0;
                 // /tray: nach dem Update nur im Infobereich starten (Einstellungsfenster war vorher zu)
                 bool tray = Array.Exists(args, a => string.Equals(a, "/tray", StringComparison.OrdinalIgnoreCase));
                 Application.Run(new TrayContext(afterUpdate, tray));

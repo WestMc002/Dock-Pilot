@@ -28,38 +28,62 @@ namespace DockPilot
         {
             try
             {
-                StringBuilder sb = new StringBuilder();
-                sb.AppendLine(Header);
-                Add(sb, SecSettings, File.Exists(Settings.DataPath) ? File.ReadAllBytes(Settings.DataPath) : new byte[0]);
-                Add(sb, SecDock, File.Exists(DockStore.FilePath) ? File.ReadAllBytes(DockStore.FilePath) : new byte[0]);
+                // gleich als Bytes sammeln; die Grenze der ganzen Datei gilt bei jedem Abschnitt, nicht erst beim Schreiben
+                MemoryStream sb = new MemoryStream();
+                AddLine(sb, Header);
+                Add(sb, SecSettings, ReadOwn(Settings.DataPath));
+                Add(sb, SecDock, ReadOwn(DockStore.FilePath));
                 // weitere Docks (aktives Profil) – ältere Versionen überlesen diese Abschnitte
                 for (int n = 2; n <= Settings.ExtraDocks + 1; n++)
-                    if (DockStore.ExistsFor(n)) Add(sb, SecDock + n, File.ReadAllBytes(DockStore.FileFor(n)));
+                    if (DockStore.ExistsFor(n)) Add(sb, SecDock + n, ReadOwn(DockStore.FileFor(n)));
                 Add(sb, SecIconDir, Encoding.UTF8.GetBytes(Settings.IconDirectory));
+                // höchstens so viele Symbole, wie das Einlesen annimmt (MaxParts abzüglich Einstellungen, Docks und Symbolordner)
+                int icons = 0, maxIcons = MaxParts - 3 - Settings.ExtraDocks;
                 if (Directory.Exists(Settings.IconDirectory))
                     foreach (string f in Directory.GetFiles(Settings.IconDirectory))
                     {
                         // nur Symbole, keine großen Dateien; ein Öffnen, Grenze beim Lesen
                         byte[] data = SafeIo.ReadBytes(f, 4 * 1024 * 1024);
                         if (data == null) continue;
+                        if (++icons > maxIcons) throw new Exception(L.F("Der Symbolordner enthält zu viele Dateien für eine Sicherung (höchstens {0}).", maxIcons));
                         Add(sb, SecIcon + Path.GetFileName(f), data);
                     }
-                File.WriteAllText(file, sb.ToString(), new UTF8Encoding(false));
+                DataFile.WriteBytes(file, sb.ToArray(), MaxFile);
                 return null;
             }
             catch (Exception ex) { return ex.Message; }
         }
 
-        private static void Add(StringBuilder sb, string name, byte[] data)
+        /// <summary>Eigene Datei für die Sicherung lesen (gleiche Grenze wie beim Einlesen); fehlt sie: leer.</summary>
+        private static byte[] ReadOwn(string path)
         {
-            sb.AppendLine("[[" + name + "]]");
-            sb.AppendLine(Convert.ToBase64String(data));
+            if (!File.Exists(path)) return new byte[0];
+            byte[] data = SafeIo.ReadBytes(path, MaxText);
+            if (data == null) throw new IOException(L.F("Die Datei ist zu groß (mehr als {0} MB).", MaxText / 1024 / 1024) + " " + Path.GetFileName(path));
+            return data;
+        }
+
+        /// <summary>Abschnitt anhängen; würde die Sicherung damit größer als MaxFile, vorher abbrechen (noch vor dem Umwandeln).</summary>
+        private static void Add(MemoryStream sb, string name, byte[] data)
+        {
+            string title = "[[" + name + "]]";
+            long size = Encoding.UTF8.GetByteCount(title) + ((long)data.Length + 2) / 3 * 4 + 2 * Environment.NewLine.Length;
+            if (sb.Length + size > MaxFile)
+                throw new Exception(L.F("Die Sicherung wird zu groß (mehr als {0} MB). Im Symbolordner liegen zu viele große Dateien.", MaxFile / 1024 / 1024));
+            AddLine(sb, title);
+            AddLine(sb, Convert.ToBase64String(data));
+        }
+
+        private static void AddLine(MemoryStream sb, string line)
+        {
+            byte[] raw = new UTF8Encoding(false).GetBytes(line + Environment.NewLine);
+            sb.Write(raw, 0, raw.Length);
         }
 
         // Grenzen beim Einlesen: Eine Sicherung enthält nur kleine Textdateien und Symbole (beim Sichern höchstens 4 MB je Symbol)
         private const long MaxFile = 64L * 1024 * 1024;     // ganze Datei
         private const int MaxParts = 5000;                  // Abschnitte
-        private const int MaxText = 2 * 1024 * 1024;        // Einstellungen bzw. Einträge eines Docks
+        private const int MaxText = DataFile.MaxIni;        // Einstellungen bzw. Einträge eines Docks: wie beim regulären Lesen und Speichern
         private const int MaxIcon = 4 * 1024 * 1024;        // ein Symbol
         private const long MaxTotal = 64L * 1024 * 1024;    // alle Inhalte zusammen
         private static readonly string[] IconTypes = { ".png", ".ico", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff", ".icl" };
@@ -90,8 +114,16 @@ namespace DockPilot
                         name = line.Substring(2, line.Length - 4);
                         continue;
                     }
-                    if (name == null || line.Length == 0 || line.StartsWith(";", StringComparison.Ordinal)) continue;
+                    if (name == null || line.StartsWith(";", StringComparison.Ordinal)) continue;
                     bool icon = name.StartsWith(SecIcon, StringComparison.OrdinalIgnoreCase);
+                    if (line.Length == 0)
+                    {
+                        // leere Zeile direkt nach dem Namen: Die Datei war beim Sichern leer oder fehlte (Einstellungen = Standard-
+                        // werte, Dock = keine Einträge). Fehlt auch diese Zeile, ist die Sicherung abgeschnitten und bleibt
+                        // unvollständig. Der Name gilt weiter, falls der Inhalt erst nach der Leerzeile kommt.
+                        if (!icon && !parts.ContainsKey(name)) AddPart(parts, name, new byte[0]);
+                        continue;
+                    }
                     int limit = icon ? MaxIcon : MaxText;
                     if ((long)line.Length * 3 / 4 > limit + 4)
                         throw new Exception(L.F("Die Sicherung enthält einen zu großen Abschnitt („{0}“).", Short(name)));
@@ -100,8 +132,7 @@ namespace DockPilot
                     catch { throw new Exception(L.F("Die Sicherung ist beschädigt (Abschnitt „{0}“).", Short(name))); }
                     total += data.Length;
                     if (total > MaxTotal) throw new Exception(L.T("Die Sicherung ist zu groß."));
-                    parts[name] = data;
-                    if (parts.Count > MaxParts) throw new Exception(L.T("Die Sicherung enthält zu viele Abschnitte."));
+                    AddPart(parts, name, data);
                     name = null;
                 }
             }
@@ -258,6 +289,13 @@ namespace DockPilot
             return icon && IsNetworkIcon(it.Icon);
         }
 
+        /// <summary>Gelesenen Abschnitt aufnehmen, auch einen leeren; mehr als MaxParts verschiedene: abbrechen.</summary>
+        private static void AddPart(Dictionary<string, byte[]> parts, string name, byte[] data)
+        {
+            if (parts.Count >= MaxParts && !parts.ContainsKey(name)) throw new Exception(L.T("Die Sicherung enthält zu viele Abschnitte."));
+            parts[name] = data;
+        }
+
         private static string Short(string name)
         {
             return name.Length > 40 ? name.Substring(0, 40) + "…" : name;
@@ -279,12 +317,12 @@ namespace DockPilot
             try
             {
                 // 1. alles in den Hilfsordner schreiben (hier scheitert es am ehesten, z. B. bei vollem Datenträger)
-                Directory.CreateDirectory(stage);
+                SafeFile.CreateFolder(stage);
                 int no = 0;
                 foreach (KeyValuePair<string, byte[]> icon in c.Icons)
                 {
                     string staged = Path.Combine(stage, "s" + (++no));
-                    File.WriteAllBytes(staged, icon.Value);
+                    DataFile.WriteBytes(staged, icon.Value, MaxFile);
                     plan.Add(new[] { staged, Path.Combine(Settings.IconDirectory, icon.Key), null });
                 }
                 foreach (KeyValuePair<int, List<DockItem>> dock in c.Docks)
@@ -300,23 +338,26 @@ namespace DockPilot
                         items.Add(copy);
                     }
                     string staged = Path.Combine(stage, "d" + dock.Key);
-                    File.WriteAllText(staged, DockStore.Serialize(items), new UTF8Encoding(false));
+                    DataFile.Write(staged, DockStore.Serialize(items));
                     plan.Add(new[] { staged, DockStore.FileFor(dock.Key), null });
                 }
                 // Einstellungen schon hier endgültig machen (Zustände dieses PCs und die Zustimmung zum Dock-Kürzel),
                 // damit nach einem Abbruch mitten im Einspielen nie die unveränderten Werte der Sicherung gelten
                 string raw = Path.Combine(stage, "e-roh");
-                File.WriteAllBytes(raw, c.SettingsData);
+                DataFile.WriteBytes(raw, c.SettingsData, DataFile.MaxIni);
                 Settings final = Settings.LoadFrom(raw);
                 ApplyLocal(final, current, withHotkeys);
                 string settings = Path.Combine(stage, "e");
-                File.WriteAllText(settings, final.ToIniText(), new UTF8Encoding(false));
+                DataFile.Write(settings, final.ToIniText());
                 plan.Add(new[] { settings, Settings.DataPath, null }); // zuletzt
 
                 // 2. bisherigen Stand sichern – klappt das nicht, wird nichts ersetzt
                 no = 0;
                 foreach (string[] step in plan)
                 {
+                    // beim Start nicht gelesen („Ohne Speichern weiter“): bleibt bis zum Neustart unverändert
+                    if (DataFile.IsBlocked(step[1]))
+                        throw new IOException(L.F("Die Datei konnte beim Start nicht gelesen werden und bleibt bis zum nächsten Start unverändert: {0}", Path.GetFileName(step[1])));
                     if (!File.Exists(step[1])) continue;
                     bool icon = step[1].StartsWith(Settings.IconDirectory, StringComparison.OrdinalIgnoreCase);
                     // Symbole: alter Stand im Hilfsordner; Einstellungen und Einträge als „.vor-import“ daneben
@@ -325,8 +366,6 @@ namespace DockPilot
                 }
 
                 // 3. ersetzen
-                Directory.CreateDirectory(Settings.IconDirectory);
-                Directory.CreateDirectory(DockStore.DirectoryOf(DockStore.Profile));
                 foreach (string[] step in plan)
                 {
                     done.Add(step);
@@ -342,7 +381,7 @@ namespace DockPilot
                     try
                     {
                         if (done[i][2] != null) Put(done[i][2], done[i][1]);
-                        else if (File.Exists(done[i][1])) File.Delete(done[i][1]);
+                        else if (File.Exists(done[i][1])) SafeFile.DeleteFile(done[i][1]);
                     }
                     catch { restored = false; }
                 }
@@ -377,37 +416,26 @@ namespace DockPilot
         }
 
         /// <summary>
-        /// Datei atomar einsetzen: erst vollständig in eine Hilfsdatei im Zielordner schreiben (CreateNew, Flush auf den
-        /// Datenträger, Größe prüfen), dann das Ziel in einem Schritt ersetzen (File.Replace bzw. File.Move). Bricht
-        /// Dock Pilot dabei ab, bleibt das Ziel entweder alt oder neu, nie halb geschrieben.
+        /// Datei in einem Schritt einsetzen (DataFile/SafeFile: Hilfsdatei im Zielordner, dann ersetzen). Bricht Dock Pilot
+        /// dabei ab, bleibt das Ziel entweder alt oder neu, nie halb geschrieben.
         /// </summary>
         private static void Put(string source, string target)
         {
-            string dir = Path.GetDirectoryName(target);
-            string tmp = Path.Combine(dir, "." + Path.GetFileName(target) + ".import-" + Guid.NewGuid().ToString("N"));
-            try
-            {
-                long length;
-                using (FileStream src = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read))
-                using (FileStream dst = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, FileOptions.WriteThrough))
-                {
-                    src.CopyTo(dst);
-                    dst.Flush(true);
-                    length = src.Length;
-                    if (dst.Length != length) throw new IOException(L.F("Datei unvollständig geschrieben: {0}", Path.GetFileName(target)));
-                }
-                if (File.Exists(target)) File.Replace(tmp, target, null);
-                else File.Move(tmp, target);
-            }
-            finally
-            {
-                try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
-            }
+            byte[] data = SafeIo.ReadBytes(source, (int)Math.Min(MaxFile, new FileInfo(source).Length));
+            if (data == null) throw new IOException(L.F("Die Datei ist zu groß (mehr als {0} MB).", MaxFile / 1024 / 1024) + " " + Path.GetFileName(source));
+            DataFile.WriteBytes(target, data, MaxFile);
         }
 
+        /// <summary>Hilfsordner entfernen: die Dateien einzeln (als Administrator geprüft), dann den leeren Ordner.</summary>
         private static void TryDelete(string dir)
         {
-            try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { }
+            try
+            {
+                if (!Directory.Exists(dir)) return;
+                foreach (string f in Directory.GetFiles(dir)) SafeFile.DeleteFile(f);
+                Directory.Delete(dir, false);
+            }
+            catch { }
         }
 
         private static byte[] StripBom(byte[] data)

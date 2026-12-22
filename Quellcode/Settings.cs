@@ -234,10 +234,16 @@ namespace DockPilot
 
         public static Settings Load()
         {
-            return LoadFrom(DataPath);
+            try { return LoadFrom(DataPath); }
+            catch (Exception ex)
+            {
+                DataFile.Block(DataPath, ex.Message, true); // Standardwerte, aber die Datei bleibt unverändert
+                return new Settings();
+            }
         }
 
-        /// <summary>Einstellungen aus einer beliebigen Datei (z. B. aus einer Sicherung, bevor sie eingespielt wird).</summary>
+        /// <summary>Einstellungen aus einer beliebigen Datei (z. B. aus einer Sicherung, bevor sie eingespielt wird).
+        /// Fehlt sie: Standardwerte; nicht lesbar oder zu groß: Ausnahme.</summary>
         public static Settings LoadFrom(string path)
         {
             Settings s = new Settings();
@@ -345,7 +351,14 @@ namespace DockPilot
         public void Save()
         {
             if (Derived) return; // Kopie für ein weiteres Dock
-            Ini.Write(DataPath, ToIniText());
+            DataFile.TryWrite(DataPath, ToIniText(), true);
+        }
+
+        /// <summary>Wie Save, wirft aber bei einem Fehler („Speichern“ im Einstellungsfenster meldet ihn dort).</summary>
+        public void SaveOrThrow()
+        {
+            if (Derived) return;
+            DataFile.Write(DataPath, ToIniText());
         }
 
         /// <summary>Profilname als Ordnername: ohne unzulässige Zeichen, höchstens 40 Zeichen.</summary>
@@ -561,9 +574,17 @@ namespace DockPilot
 
         public static List<DockItem> Load(int dock)
         {
-            List<KeyValuePair<string, Dictionary<string, string>>> sections = Ini.ReadSections(FileFor(dock));
-            if (sections == null) return new List<DockItem>();
-            return ParseItems(sections);
+            string path = FileFor(dock);
+            try
+            {
+                List<KeyValuePair<string, Dictionary<string, string>>> sections = Ini.ReadSections(path);
+                return sections == null ? new List<DockItem>() : ParseItems(sections);
+            }
+            catch (Exception ex)
+            {
+                DataFile.Block(path, ex.Message, true); // keine Einträge, aber die Datei bleibt unverändert
+                return new List<DockItem>();
+            }
         }
 
         /// <summary>Einträge aus den Abschnitten einer Dock.ini (auch für die Vorschau einer Sicherung).</summary>
@@ -606,8 +627,7 @@ namespace DockPilot
 
         public static void Save(List<DockItem> items, int dock)
         {
-            try { Directory.CreateDirectory(DirectoryOf(Profile)); } catch { }
-            Ini.Write(FileFor(dock), Serialize(items));
+            DataFile.TryWrite(FileFor(dock), Serialize(items), true);
         }
 
         /// <summary>Text einer Dock.ini mit diesen Einträgen.</summary>
@@ -663,26 +683,21 @@ namespace DockPilot
     /// <summary>Einfache INI-Dateien (UTF-8).</summary>
     internal static class Ini
     {
-        /// <summary>Obergrenze für eine INI-Datei (Einstellungen, Dock-Einträge, RocketDock-Import).</summary>
-        private const int MaxIni = 4 * 1024 * 1024;
+        // Lesen: null = Datei fehlt; nicht lesbar oder zu groß = Ausnahme (nie still leere Werte, siehe DataFile)
 
         public static Dictionary<string, string> ReadFlat(string path)
         {
-            if (!File.Exists(path)) return null;
+            string[] lines = DataFile.ReadLines(path, Encoding.UTF8);
+            if (lines == null) return null;
             Dictionary<string, string> values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            try
+            foreach (string raw in lines)
             {
-                // ein Öffnen, Grenze beim Lesen durchgesetzt; zu groß = wie unlesbar (leer)
-                foreach (string raw in SafeIo.ReadLines(path, MaxIni) ?? new string[0])
-                {
-                    string line = raw.Trim();
-                    if (line.Length == 0 || line.StartsWith(";") || line.StartsWith("[")) continue;
-                    int eq = line.IndexOf('=');
-                    if (eq <= 0) continue;
-                    values[line.Substring(0, eq).Trim()] = line.Substring(eq + 1).Trim();
-                }
+                string line = raw.Trim();
+                if (line.Length == 0 || line.StartsWith(";") || line.StartsWith("[")) continue;
+                int eq = line.IndexOf('=');
+                if (eq <= 0) continue;
+                values[line.Substring(0, eq).Trim()] = line.Substring(eq + 1).Trim();
             }
-            catch { }
             return values;
         }
 
@@ -693,19 +708,8 @@ namespace DockPilot
 
         public static List<KeyValuePair<string, Dictionary<string, string>>> ReadSections(string path, Encoding enc)
         {
-            if (!File.Exists(path)) return null;
-            try
-            {
-                // ein Öffnen, Grenze beim Lesen durchgesetzt; zu groß = wie unlesbar (leer)
-                string[] lines = SafeIo.ReadLines(path, MaxIni, enc);
-                if (lines == null)
-                {
-                    Log.Write("Einstellungen", "Datei zu groß, nicht gelesen: " + Path.GetFileName(path));
-                    return new List<KeyValuePair<string, Dictionary<string, string>>>();
-                }
-                return ParseSections(lines);
-            }
-            catch { return new List<KeyValuePair<string, Dictionary<string, string>>>(); }
+            string[] lines = DataFile.ReadLines(path, enc);
+            return lines == null ? null : ParseSections(lines);
         }
 
         /// <summary>Abschnitte aus den Zeilen einer INI-Datei.</summary>
@@ -731,23 +735,6 @@ namespace DockPilot
                 }
             }
             return list;
-        }
-
-        public static void Write(string path, string text)
-        {
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                // erst in eine Hilfsdatei, dann ersetzen – so geht bei einem Absturz nichts verloren
-                string tmp = path + ".neu";
-                File.WriteAllText(tmp, text, new UTF8Encoding(false));
-                if (File.Exists(path)) File.Replace(tmp, path, null);
-                else File.Move(tmp, path);
-            }
-            catch
-            {
-                try { File.WriteAllText(path, text, new UTF8Encoding(false)); } catch { }
-            }
         }
 
         public static string Clean(string s)
