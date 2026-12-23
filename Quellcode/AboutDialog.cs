@@ -414,17 +414,7 @@ namespace DockPilot
 
         private static void Open(string path, bool notepadFallback)
         {
-            try
-            {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
-            }
-            catch
-            {
-                if (notepadFallback)
-                {
-                    try { System.Diagnostics.Process.Start("notepad.exe", "\"" + path + "\""); } catch { }
-                }
-            }
+            Shell.OpenPath(path, notepadFallback); // als Administrator nur mit normalen Rechten
         }
 
         protected override void OnHandleCreated(EventArgs e)

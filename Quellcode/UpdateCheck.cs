@@ -595,7 +595,7 @@ namespace DockPilot
                 using (pipe)
                 {
                     Stopwatch timer = Stopwatch.StartNew();
-                    ShellExecuteAsDesktop(exe, args, Path.GetDirectoryName(exe));
+                    ShellExecuteAsDesktop(exe, args, Path.GetDirectoryName(exe), 1);
                     // Auftrag übergeben und Bestätigung abwarten (zusammen mit dem Start höchstens 10 s, mindestens 5 s)
                     string problem = HandOverRestart(pipe, token, self, release.Version, release.Sha256.ToLowerInvariant(),
                         Math.Max(5000, 10000 - (int)timer.ElapsedMilliseconds));
@@ -811,17 +811,50 @@ namespace DockPilot
         [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         private static extern bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder name, ref int size);
 
+        internal enum DesktopStart { Started, Failed, Unclear }
+
+        [DllImport("user32.dll")]
+        private static extern bool AllowSetForegroundWindow(int processId);
+
+        /// <summary>
+        /// Läuft Dock Pilot als Administrator: Programm, Datei, Ordner oder Adresse über die Windows-Oberfläche mit deren
+        /// normalen Rechten öffnen (globale Vorgabe vom 23.12.2026, ab 1.111; Vorlage Monitor Dimmer, UserStarter).
+        /// Failed = nicht möglich (Oberfläche nicht nachweislich normal, anderes Konto, Fehler) – der Aufrufer startet dann
+        /// nicht ersatzweise mit Administratorrechten. Unclear = keine Antwort in der Frist; der Aufruf läuft weiter und das
+        /// Ziel kann sich noch öffnen.
+        /// </summary>
+        /// <param name="show">1 = normal, 2 = minimiert, 3 = maximiert</param>
+        internal static DesktopStart StartAsDesktop(string file, string args, string dir, int show)
+        {
+            try
+            {
+                bool otherUser;
+                if (!ShellIsNormal(out otherUser))
+                {
+                    Log.Write("Start", otherUser
+                        ? "Start mit normalen Rechten nicht möglich – die Windows-Oberfläche gehört einem anderen Benutzerkonto."
+                        : "Start mit normalen Rechten nicht möglich – die Windows-Oberfläche läuft nicht nachweislich mit normalen Rechten.");
+                    return DesktopStart.Failed;
+                }
+                AllowSetForegroundWindow(-1); // das neue Fenster darf nach vorne kommen
+                ShellExecuteAsDesktop(file, args ?? "", dir ?? "", show);
+                return DesktopStart.Started;
+            }
+            catch (TimeoutException ex) { Log.Write("Start", ex); return DesktopStart.Unclear; }
+            catch (Exception ex) { Log.Write("Start", ex); return DesktopStart.Failed; }
+        }
+
         /// <summary>
         /// Programm über den Explorer der Windows-Oberfläche starten (läuft dann mit dessen Rechten, also normal):
         /// ShellWindows → Desktop-Fenster → IShellBrowser → aktive Ansicht → Hintergrund-Objekt → Application
         /// (IShellDispatch2) → ShellExecute. Läuft auf einem eigenen STA-Thread, egal von wo aus aufgerufen.
         /// </summary>
-        private static void ShellExecuteAsDesktop(string file, string args, string dir)
+        private static void ShellExecuteAsDesktop(string file, string args, string dir, int show)
         {
             Exception error = null;
             Thread t = new Thread(delegate ()
             {
-                try { ShellExecuteAsDesktopSta(file, args, dir); }
+                try { ShellExecuteAsDesktopSta(file, args, dir, show); }
                 catch (Exception ex) { error = ex; }
             });
             t.SetApartmentState(ApartmentState.STA);
@@ -831,7 +864,7 @@ namespace DockPilot
             if (error != null) throw error;
         }
 
-        private static void ShellExecuteAsDesktopSta(string file, string args, string dir)
+        private static void ShellExecuteAsDesktopSta(string file, string args, string dir, int show)
         {
             object windows = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("9BA05972-F6A8-11CF-A442-00A0C90A8F39"))); // ShellWindows
             try
@@ -852,7 +885,7 @@ namespace DockPilot
                 // IShellFolderViewDual.Application → IShellDispatch2.ShellExecute (spätes Binden über IDispatch, ohne „dynamic“)
                 object shell = background.GetType().InvokeMember("Application", System.Reflection.BindingFlags.GetProperty, null, background, null);
                 shell.GetType().InvokeMember("ShellExecute", System.Reflection.BindingFlags.InvokeMethod, null, shell,
-                    new object[] { file, args, dir, "open", 1 /* SW_SHOWNORMAL */ });
+                    new object[] { file, args, dir, "open", show });
             }
             finally { Marshal.FinalReleaseComObject(windows); }
         }
@@ -1790,7 +1823,7 @@ namespace DockPilot
                 Log.Write("Update", "Wiederherstellung mit Administratorrechten abgelehnt: Sicherungen ohne Prüfsumme (Format 1.69/1.70).");
                 if (MessageBox.Show(owner, WithoutHashText + L.T("\n\nDownload-Seite jetzt öffnen?"),
                     "Update", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
-                    try { Process.Start(new ProcessStartInfo(ReleasesPage) { UseShellExecute = true }); } catch { }
+                    Shell.OpenPath(ReleasesPage, false);
                 return false;
             }
             if (MessageBox.Show(owner,
@@ -2100,7 +2133,8 @@ namespace DockPilot
         public static void OpenPage()
         {
             ReleaseInfo r = Available;
-            try { Process.Start(r != null && !string.IsNullOrEmpty(r.PageUrl) ? r.PageUrl : ReleasesPage); } catch { }
+            string page = r != null ? r.PageUrl : null;
+            Shell.OpenPath(page != null && page.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? page : ReleasesPage, false);
         }
 
         /// <summary>

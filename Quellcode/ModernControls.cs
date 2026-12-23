@@ -993,8 +993,7 @@ namespace DockPilot
         {
             if (e.Button == MouseButtons.Left && _link.Contains(e.Location))
             {
-                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Url) { UseShellExecute = true }); }
-                catch { }
+                Shell.OpenPath(Url, false);
             }
             base.OnMouseClick(e);
         }

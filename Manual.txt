@@ -198,6 +198,10 @@ opens in its original size.
   The switch is also in the tray menu, where it applies immediately; "Save"
   only takes it over if it was switched on the page (likewise "Hide
   automatically" and "Lock items").
+  If you started Dock Pilot itself as administrator, it still opens items,
+  files, folders and web pages with normal rights. Only items set to "As
+  administrator" or started with "Run as administrator" in the context menu
+  get administrator rights.
   Window: "Remember window position" (default off: the window opens
   centered) and "Restore default size". Both apply immediately, without
   "Save".

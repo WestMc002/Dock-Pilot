@@ -1153,12 +1153,34 @@ namespace DockPilot
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"); }
         }
 
-        /// <summary>Startet ein Ziel. Rückgabe: Fehlermeldung oder null.</summary>
-        public static string Open(string command, string arguments, string workingDirectory)
+        /// <summary>Datei oder Ordner öffnen; ein Fehler wird gemeldet.</summary>
+        public static void Open(string command, string arguments, string workingDirectory)
         {
-            return Start(command, arguments, workingDirectory, 0, false);
+            Warn(Start(command, arguments, workingDirectory, 0, false));
         }
 
+        private static void Warn(string error)
+        {
+            if (error != null) MessageBox.Show(error, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        /// <summary>
+        /// Über die Windows-Oberfläche starten. Rückgabe: Fehlermeldung oder null. Antwortet sie nicht rechtzeitig, kann sich das
+        /// Ziel noch öffnen: Das ist kein Fehlschlag, sondern bekommt einen eigenen Hinweis (sonst droht ein doppelter Start).
+        /// </summary>
+        private static string AsDesktop(string file, string args, string dir, int show, string target)
+        {
+            Updater.DesktopStart result = Updater.StartAsDesktop(file, args, dir, show);
+            if (result == Updater.DesktopStart.Started) return null;
+            if (result == Updater.DesktopStart.Unclear)
+            {
+                Warn(L.F("Windows hat noch nicht geantwortet. Das Ziel öffnet sich vielleicht noch. Bitte kurz warten, bevor Sie es erneut versuchen.\n\n{0}", target));
+                return null;
+            }
+            return L.F("Dock Pilot läuft als Administrator und konnte das Ziel nicht mit normalen Rechten öffnen. Bitte Dock Pilot normal starten.\n\n{0}", target);
+        }
+
+        /// <summary>Startet ein Ziel. Rückgabe: Fehlermeldung oder null.</summary>
         public static string Start(string command, string arguments, string workingDirectory, int showCmd, bool asAdmin)
         {
             string cmd = IconLoader.Expand(command);
@@ -1172,6 +1194,8 @@ namespace DockPilot
                     psi = new ProcessStartInfo(cmd, Environment.ExpandEnvironmentVariables(arguments ?? ""));
                 psi.UseShellExecute = true;
                 string dir = IconLoader.Expand(workingDirectory);
+                bool normal = !asAdmin && MustDropRights;
+                if (normal && IsMissing(cmd)) return L.F("Das Ziel wurde nicht gefunden:\n{0}", cmd);
                 if (dir.Length == 0)
                 {
                     try
@@ -1182,6 +1206,7 @@ namespace DockPilot
                 }
                 if (dir.Length > 0 && Directory.Exists(dir)) psi.WorkingDirectory = dir;
                 psi.WindowStyle = showCmd == 1 ? ProcessWindowStyle.Minimized : showCmd == 2 ? ProcessWindowStyle.Maximized : ProcessWindowStyle.Normal;
+                if (normal) return StartNormal(psi, cmd, dir);
                 if (asAdmin) psi.Verb = "runas";
                 Process.Start(psi);
                 return null;
@@ -1198,14 +1223,76 @@ namespace DockPilot
             }
         }
 
+        /// <summary>
+        /// Dock Pilot läuft als Administrator, und es gibt daneben normale Rechte: Einträge ohne „Als Administrator“, Dateien,
+        /// Ordner und Internetseiten öffnet dann die Windows-Oberfläche (globale Vorgabe vom 23.12.2026, ab 1.111). Auf
+        /// Systemen ohne normale Rechte (Updater.AlwaysElevated) bleibt es beim direkten Start.
+        /// </summary>
+        private static bool MustDropRights
+        {
+            get { return Autostart.IsElevated && !Updater.AlwaysElevated; }
+        }
+
+        private static string StartNormal(ProcessStartInfo psi, string cmd, string dir)
+        {
+            string file = psi.FileName, args = psi.Arguments;
+            if (file.EndsWith(".cpl", StringComparison.OrdinalIgnoreCase))
+            {
+                // Systemsteuerungselemente kennen „open“ nicht
+                args = "\"" + file + "\"" + (args.Length > 0 ? "," + args : "");
+                file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "control.exe");
+            }
+            // Arbeitsordner auf einem Netzlaufwerk, das nur die Windows-Oberfläche sieht: trotzdem mitgeben
+            string work = psi.WorkingDirectory;
+            if (string.IsNullOrEmpty(work) && dir.Length > 2 && dir[1] == ':' && !Directory.Exists(Path.GetPathRoot(dir))) work = dir;
+            int show = psi.WindowStyle == ProcessWindowStyle.Minimized ? 2 : psi.WindowStyle == ProcessWindowStyle.Maximized ? 3 : 1;
+            // kein Ersatzweg über explorer.exe: selbst gestartet liefe er womöglich mit Administratorrechten
+            return AsDesktop(file, args, work, show, cmd);
+        }
+
+        /// <summary>Fehlt die Datei oder der Ordner sicher? Netzwerkpfade und Laufwerke, die Dock Pilot als Administrator nicht sieht
+        /// (verbundene Netzlaufwerke), gelten nicht als fehlend – das prüft dann die Windows-Oberfläche.</summary>
+        private static bool IsMissing(string path)
+        {
+            try
+            {
+                if (path.Length < 3 || path[1] != ':' || !Path.HasExtension(path)) return false; // ohne Endung ergänzt Windows sie (z. B. „.exe“)
+                return Directory.Exists(Path.GetPathRoot(path)) && !File.Exists(path) && !Directory.Exists(path);
+            }
+            catch { return false; }
+        }
+
+        /// <summary>Datei, Ordner oder Internetseite mit dem Standardprogramm öffnen, als Administrator über die Windows-Oberfläche.</summary>
+        public static void OpenPath(string path, bool notepadFallback)
+        {
+            if (string.IsNullOrEmpty(path)) return;
+            try
+            {
+                if (MustDropRights)
+                {
+                    Warn(AsDesktop(path, "", "", 1, path)); // nie ersatzweise selbst starten
+                    return;
+                }
+                try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
+                catch (Exception)
+                {
+                    if (!notepadFallback) throw;
+                    Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "notepad.exe"), "\"" + path + "\""); // fester Pfad
+                }
+            }
+            catch (Exception ex) { Log.Write("Öffnen", ex); }
+        }
+
         /// <summary>Speicherort im Explorer zeigen (Datei markiert).</summary>
         public static void ShowInExplorer(string path)
         {
             string p = IconLoader.Expand(path);
             try
             {
-                if (File.Exists(p)) Process.Start(Shell.Explorer, "/select,\"" + p + "\"");
-                else if (Directory.Exists(p)) Process.Start(Shell.Explorer, "\"" + p + "\"");
+                string args = File.Exists(p) ? "/select,\"" + p + "\"" : Directory.Exists(p) ? "\"" + p + "\"" : null;
+                if (args == null) return;
+                if (!MustDropRights) Process.Start(Explorer, args);
+                else Warn(AsDesktop(Explorer, args, "", 1, p));
             }
             catch { }
         }

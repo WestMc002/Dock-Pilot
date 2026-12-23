@@ -207,6 +207,10 @@ immer in der Ausgangsgröße.
   entfernen. Der Schalter steht auch im Tray-Menü und gilt dort sofort;
   "Speichern" übernimmt ihn nur, wenn er auf der Seite umgeschaltet wurde
   (ebenso "Automatisch ausblenden" und "Einträge sperren").
+  Haben Sie Dock Pilot selbst als Administrator gestartet, öffnet es Einträge,
+  Dateien, Ordner und Internetseiten trotzdem mit normalen Rechten. Mit
+  Administratorrechten startet nur, was dafür eingestellt ist ("Als
+  Administrator") oder im Rechtsklickmenü "Als Administrator ausführen".
   Fenster: "Fensterposition merken" (Standard aus: das Fenster öffnet mittig)
   und "Standardgröße wiederherstellen". Beides gilt sofort, ohne "Speichern".
   Updates: "Automatisch prüfen" und "Automatisch aktualisieren" (siehe
