@@ -33,8 +33,8 @@ namespace DockPilot
 
         private BackupDialog(string file, BackupContent content)
         {
+            _p = Theme.Current; // vor CreateGraphics: das legt das Fenster an, und OnHandleCreated braucht die Farben (Titelleiste)
             using (Graphics g = CreateGraphics()) _sc = g.DpiX / 96f;
-            _p = Theme.Current;
             AutoScaleMode = AutoScaleMode.None;
             Text = L.T("Sicherung wiederherstellen");
             FormBorderStyle = FormBorderStyle.Sizable;
@@ -238,7 +238,7 @@ namespace DockPilot
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            try { NativeMethods.UseDarkTitleBar(Handle, _p.Dark); } catch { }
+            NativeMethods.UseDarkTitleBar(Handle, Theme.IsDark); // bei jedem HandleCreated (globale Vorgabe)
         }
 
         // veränderbar ab 1.104 („Design › Veränderbare Fenster“, Dialog mit Liste): Standardgröße ist die Mindestgröße

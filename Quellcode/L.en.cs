@@ -393,6 +393,7 @@ namespace DockPilot
             { "Programm", "Program" },
             { "Anleitung", "Manual" },
             { "Sicherungen", "Backups" },
+            { "Programmordner", "Program folder" },
             { "Schließen", "Close" },
             { "Updates", "Updates" },
             { "Jetzt prüfen", "Check now" },

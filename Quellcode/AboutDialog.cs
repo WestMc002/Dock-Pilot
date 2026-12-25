@@ -12,7 +12,7 @@ using System.Windows.Forms;
 namespace DockPilot
 {
     /// <summary>
-    /// "Info über Dock Pilot": großes GS-Logo, Version, Eckdaten, Anleitung/Sicherungen.
+    /// "Info über Dock Pilot": großes GS-Logo, Version, Eckdaten, Anleitung/Sicherungen bzw. Programmordner.
     /// Aufbau, Schriften und Maße 1:1 wie in Monitor Dimmer und Fensterpositionen.
     /// </summary>
     internal sealed class AboutDialog : Form
@@ -165,7 +165,9 @@ namespace DockPilot
             // ---------- Knöpfe ----------
             DialogButton manual = new DialogButton(L.T("Anleitung"), MenuHelper.Document, false, k, this);
             manual.Click += delegate { Open(AppInfo.ManualPath, true); };
-            DialogButton backups = new DialogButton(L.T("Sicherungen"), MenuHelper.Folder, false, k, this);
+            // „Sicherungen“ nur, wenn es den Ordner Backup neben der EXE gibt; in den Screenshots immer „Programmordner“
+            bool hasBackups = !Demo.Active && Directory.Exists(Path.Combine(AppInfo.ExeDirectory, "Backup"));
+            DialogButton backups = new DialogButton(hasBackups ? L.T("Sicherungen") : L.T("Programmordner"), MenuHelper.Folder, false, k, this);
             backups.Click += delegate
             {
                 string dir = Path.Combine(AppInfo.ExeDirectory, "Backup");

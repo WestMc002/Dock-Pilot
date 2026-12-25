@@ -48,7 +48,8 @@ namespace DockPilot
 
         public static bool RunScreenshots(string outDir)
         {
-            string demoFolder = Path.Combine(Path.GetTempPath(), "Dock Pilot Demo");
+            // je Lauf ein eigener Ordner mit einmaligem Namen: löscht nichts Fremdes und stört keinen zweiten Lauf
+            string demoFolder = Path.Combine(Path.GetTempPath(), "DockPilot-Demo-" + Guid.NewGuid().ToString("N"));
             try
             {
                 Active = true;
@@ -130,7 +131,21 @@ namespace DockPilot
             {
                 Theme.Override = null;
                 Active = false;
-                try { if (Directory.Exists(demoFolder)) Directory.Delete(demoFolder, true); } catch { }
+                RemoveDemoFolder(demoFolder);
+            }
+        }
+
+        /// <summary>Den Beispielordner dieses Laufs löschen; ist kurz noch etwas darin geöffnet, noch zweimal versuchen.</summary>
+        private static void RemoveDemoFolder(string root)
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                try
+                {
+                    if (Directory.Exists(root)) Directory.Delete(root, true);
+                    return;
+                }
+                catch { System.Threading.Thread.Sleep(300); }
             }
         }
 
@@ -183,7 +198,6 @@ namespace DockPilot
         /// <summary>Beispielordner für das Ordnermenü: Verknüpfungen auf Windows-Werkzeuge (wird danach gelöscht).</summary>
         private static string CreateDemoFolder(string root)
         {
-            try { if (Directory.Exists(root)) Directory.Delete(root, true); } catch { }
             string tools = Path.Combine(root, "Werkzeuge");
             string admin = Path.Combine(tools, "Verwaltung");
             Directory.CreateDirectory(admin);
@@ -349,11 +363,14 @@ namespace DockPilot
         {
             Size size = menu.GetPreferredSize(Size.Empty);
             Point pos = new Point(area.Left + (area.Width - size.Width) / 2, area.Top + Math.Max(0, (area.Height - size.Height) / 2));
+            // Das Hintergrundfenster wird beim Einblenden aktiv; ohne diese Sperre schließt sich das Menü dabei (AppFocusChange)
+            menu.AutoClose = false;
             menu.Show(pos);
             Pump(800);
             if (!menu.Visible) { menu.Show(pos); Pump(800); } // falls Windows es wieder geschlossen hat
             margin = Margin(menu, MenuMargin);
             Bitmap img = Capture(backdrop, menu.Handle, menu.Bounds, margin);
+            menu.AutoClose = true;
             menu.Close();
             Pump(200);
             return img;
