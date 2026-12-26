@@ -100,8 +100,10 @@ namespace DockPilot
                 try { task = Call(folder, "GetTask", TaskName); }
                 catch (Exception ex)
                 {
-                    COMException com = Inner(ex) as COMException;
-                    if (com != null && (com.ErrorCode == unchecked((int)0x80070002) || com.ErrorCode == unchecked((int)0x80070003))) return null; // gibt es nicht
+                    // .NET liefert 0x80070002/0x80070003 als FileNotFound- bzw. DirectoryNotFoundException, nicht als COMException.
+                    // null braucht auch RemoveOldTask: Nur daran erkennt es, dass die Aufgabe wirklich weg ist.
+                    int hr = Marshal.GetHRForException(Inner(ex));
+                    if (hr == unchecked((int)0x80070002) || hr == unchecked((int)0x80070003)) return null; // gibt es nicht
                     return OldTask.Failed(Inner(ex).Message);
                 }
                 OldTask info = new OldTask();
