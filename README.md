@@ -55,9 +55,9 @@ Voraussetzungen: Windows 10 oder 11 mit .NET Framework 4.x (in Windows enthalten
 - kompiliert mit dem C#-Compiler des .NET Framework 4 (keine weitere Software nötig),
 - vergibt die Versionsnummer automatisch (Haupt.Neben.Jahr.MonatTag),
 - bewahrt die bisherige EXE auf und sichert das Projekt unter `Backup`,
-- erstellt auf Wunsch die Screenshots für diese Seite (`"Dock Pilot.exe" --screenshots`, nur Beispieldaten),
-- erstellt auf Wunsch das signierte Release-Paket (Ordner `Release`; zum Signieren braucht es den privaten Schlüssel des Herausgebers, der nicht in diesem Repository liegt – bei eigenen Builds diesen Schritt einfach überspringen),
-- startet das neue Dock Pilot.
+- fragt am Ende nach „1 Nur Testbau“ oder „2 Release“ (ohne Antwort nach 10 Sekunden 1). „2 Release“ erstellt zusätzlich das signierte Paket und startet eine Test-VM; das geht nur mit dem Signaturschlüssel des Herausgebers, zum Selbstkompilieren reicht „1 Nur Testbau“.
+
+Die Screenshots für diese Seite entstehen mit `"Dock Pilot.exe" --screenshots` (nur Beispieldaten).
 
 ## Screenshots
 

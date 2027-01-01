@@ -31,7 +31,7 @@ namespace DockPilot
                 // gleich als Bytes sammeln; die Grenze der ganzen Datei gilt bei jedem Abschnitt, nicht erst beim Schreiben
                 MemoryStream sb = new MemoryStream();
                 AddLine(sb, Header);
-                Add(sb, SecSettings, ReadOwn(Settings.DataPath));
+                Add(sb, SecSettings, Settings.ForBackup(ReadOwn(Settings.DataPath)));
                 Add(sb, SecDock, ReadOwn(DockStore.FilePath));
                 // weitere Docks (aktives Profil) – ältere Versionen überlesen diese Abschnitte
                 for (int n = 2; n <= Settings.ExtraDocks + 1; n++)
@@ -401,6 +401,7 @@ namespace DockPilot
         public static void ApplyLocal(Settings target, Settings current, bool withHotkeys)
         {
             target.FirstRun = false;
+            target.UpdateDeclined = current == null ? "" : current.UpdateDeclined; // nie aus der Sicherung
             if (current == null) return;
             target.NavPinned = current.NavPinned;
             target.LastUpdateCheck = current.LastUpdateCheck;

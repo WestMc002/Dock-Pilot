@@ -459,7 +459,8 @@ namespace DockPilot
         {
             base.OnShown(e);
             Activate();
-            _name.Focus();
+            if (Demo.Active) ActiveControl = null; // Screenshots: kein Feld markiert
+            else _name.Focus();
         }
 
         protected override void OnKeyDown(KeyEventArgs e)

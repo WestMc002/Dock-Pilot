@@ -36,6 +36,7 @@ namespace DockPilot
         private ChoiceBox _language;
         private ToggleSwitch _labels, _running, _autoHide, _fullscreen, _activate, _locked, _onTop, _raise, _autostart;
         private ToggleSwitch _updateCheck, _autoInstall;
+        private bool _autoInstallTurnedOn; // seit dem Öffnen bzw. Speichern vom Benutzer eingeschaltet
         private Label _autoInstallLabel;
         private ToolTip _tip;
         private const int RowH = 56;              // Höhe einer Zeile mit Titel und Erklärung (einheitliche Anordnung)
@@ -544,7 +545,9 @@ namespace DockPilot
             _autoHideLoaded = _autoHide.Checked;
             _lockedLoaded = _locked.Checked;
             _updateCheck.Checked = _edit.UpdateCheck;
+            bool turnedOn = _autoInstallTurnedOn; // Laden zählt nicht als Einschalten durch den Benutzer
             _autoInstall.Checked = !Demo.Active && _edit.AutoInstall;
+            _autoInstallTurnedOn = turnedOn;
             SyncAutoInstall();
             _anim.SelectedIndex = _edit.Animate ? 1 + Math.Max(0, Math.Min(2, _edit.AnimSpeed)) : 0;
             _language.SelectedIndex = LanguageIndex(_edit.Language);
@@ -802,11 +805,15 @@ namespace DockPilot
             ReadValues();
             _edit.FirstRun = _original.FirstRun;
             _edit.LastUpdateCheck = _original.LastUpdateCheck;
+            _edit.UpdateDeclined = _original.UpdateDeclined;
             _edit.KeepOldTask = _original.KeepOldTask;
             _edit.Profile = _original.Profile;         // wird im Tray-Menü umgeschaltet
             KeepTrayValues(_edit);
             if (Demo.Active) _edit.AutoInstall = _original.AutoInstall;
-            bool autoInstallOn = _edit.UpdateCheck && _edit.AutoInstall && !(_original.UpdateCheck && _original.AutoInstall);
+            bool turnedOn = _edit.AutoInstall && _autoInstallTurnedOn;
+            // bewusst wieder eingeschaltet: eine abgelehnte Version darf wieder von selbst installiert werden
+            if (turnedOn) _edit.UpdateDeclined = "";
+            bool autoInstallOn = _edit.UpdateCheck && _edit.AutoInstall && (turnedOn || !(_original.UpdateCheck && _original.AutoInstall));
             // „Mit Windows starten“ nur übernehmen, wenn es auf der Seite umgeschaltet wurde (das Tray-Menü stellt es sofort um)
             bool autoChanged = _autostart.Checked != _autostartLoaded;
             bool autoWanted = _autostart.Checked;
@@ -819,6 +826,7 @@ namespace DockPilot
                 return;
             }
             _original.CopyFrom(_edit);
+            _autoInstallTurnedOn = false;
             // gespeichert: Das Dock nimmt wieder die gespeicherten Einstellungen (gleicher Stand wie die Vorschau)
             _liveSnap = null;
             if (Live != null) Live(null);

@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.IO.Pipes;
 using System.Net;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
@@ -16,6 +17,7 @@ using System.Security.Principal;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace DockPilot
@@ -542,7 +544,10 @@ namespace DockPilot
         /// Instanz legt vor dem Start einen Kanal (Named Pipe, nur eine Verbindung, nur das eigene Benutzerkonto) mit einer
         /// einmaligen Kennung an. Die neue Instanz verbindet sich, prüft, dass der Kanal von dieser Instanz (Prozess-ID und
         /// dieselbe EXE) stammt, übernimmt den Auftrag und bestätigt ihn (AcceptRestart). Diese Instanz prüft ihrerseits, dass
-        /// die Gegenseite dieselbe EXE ist, und beendet sich nur nach der Bestätigung (zusammen mit dem Start höchstens 10 s).
+        /// die Gegenseite dieselbe EXE ist, quittiert die Bestätigung mit „DANKE“ (ab 1.114) und meldet erst danach Erfolg; dann
+        /// beendet sich der Aufrufer. Ohne diese Quittung installiert die neue Instanz nichts. Dauer: meist wenige Sekunden, im
+        /// ungünstigsten Fall rund 23 s – Start über den Explorer bis 15 s (ShellExecuteAsDesktop), Verbindung der neuen Instanz
+        /// bis 5 s, „OK“ noch mindestens 1 s, „DANKE“ bis 2 s (HandOverRestart). So lange wartet der Aufrufer.
         /// Der Auftrag nennt die Version und die Prüfsumme aus dem signierten Manifest des Release, dem der Benutzer
         /// zugestimmt hat (bzw. das das automatische Update gewählt hat); die neue Instanz installiert nur genau dieses
         /// Release ohne Rückfrage (Program.ApprovedVersion/ApprovedSha256, TrayContext).
@@ -550,8 +555,10 @@ namespace DockPilot
         /// installierte ohne Auftrag einer alten Instanz. Die neue Instanz wartet danach auf das bestätigte Ende dieser
         /// Instanz (WaitForOldInstance) und die Einzelinstanz-Sperre und installiert dann ohne weitere Rückfrage.
         /// </summary>
-        public static bool RestartUnelevated(bool tray, ReleaseInfo release)
+        /// <param name="postponed">true = nur verschoben, weil Dock Pilot beschäftigt ist (zählt nicht als gescheitert)</param>
+        public static bool RestartUnelevated(bool tray, ReleaseInfo release, out bool postponed)
         {
+            postponed = false;
             if (!IsOrderVersion(release == null ? null : release.Version) || !IsOrderSha(release == null ? null : release.Sha256))
             {
                 Log.Write("Update", "Kein Neustart mit normalen Rechten – Version oder Prüfsumme des Updates fehlen.");
@@ -561,6 +568,7 @@ namespace DockPilot
             // warten), kein Neustart – das automatische Update versucht es später erneut
             if (!Work.Close(0))
             {
+                postponed = true;
                 Log.Write("Update", "Kein Neustart mit normalen Rechten – Dock Pilot ist gerade beschäftigt.");
                 return false;
             }
@@ -585,7 +593,7 @@ namespace DockPilot
                 int self = Process.GetCurrentProcess().Id;
                 string token = Guid.NewGuid().ToString("N");
                 string args = "--aktualisieren " + self.ToString(CultureInfo.InvariantCulture) + " " + token + (tray ? " /tray" : "");
-                System.IO.Pipes.NamedPipeServerStream pipe;
+                NamedPipeServerStream pipe;
                 try { pipe = CreateRestartPipe(token); }
                 catch (Exception ex)
                 {
@@ -595,8 +603,9 @@ namespace DockPilot
                 using (pipe)
                 {
                     Stopwatch timer = Stopwatch.StartNew();
-                    ShellExecuteAsDesktop(exe, args, Path.GetDirectoryName(exe), 1);
-                    // Auftrag übergeben und Bestätigung abwarten (zusammen mit dem Start höchstens 10 s, mindestens 5 s)
+                    ShellExecuteAsDesktop(exe, args, Path.GetDirectoryName(exe));
+                    // Auftrag übergeben und Bestätigung abwarten: Frist für Verbindung und „OK“ 10 s ab dem Start, nach einem
+                    // langsamen Start (bis 15 s) aber mindestens 5 s; „DANKE“ kommt mit eigener Frist dazu. Zusammen höchstens rund 23 s
                     string problem = HandOverRestart(pipe, token, self, release.Version, release.Sha256.ToLowerInvariant(),
                         Math.Max(5000, 10000 - (int)timer.ElapsedMilliseconds));
                     if (problem == null)
@@ -615,7 +624,12 @@ namespace DockPilot
         // Zeile 1 (alte → neue Instanz): "<RestartOrder> <Kennung> <Prozess-ID der alten Instanz> <Version> <SHA-256>"
         //   (Version und SHA-256 aus dem signierten Manifest des zugestimmten Release)
         // Zeile 2 (neue → alte Instanz): "OK <Kennung>"
-        private const string RestartOrder = "DOCK-PILOT-UPDATEAUFTRAG-2";
+        // Zeile 3 (alte → neue Instanz): "DANKE <Kennung>" (ab 1.114). Erst damit gilt der Auftrag auf beiden Seiten als
+        //   übernommen: Die alte Instanz hat das „OK“ geprüft und beendet sich, die neue darf installieren. Fehlt die Zeile oder
+        //   ist sie falsch, installiert die neue Instanz nichts. Ersetzt WaitForPipeDrain, das ohne Frist wartete und nur zeigte,
+        //   dass die Gegenseite gelesen hat, nicht, dass sie die Antwort angenommen hat.
+        private const string RestartOrder = "DOCK-PILOT-UPDATEAUFTRAG-3";
+        private const int ThanksTimeout = 5000; // so lange wartet die neue Instanz höchstens auf „DANKE“ (ms)
 
         /// <summary>Version im Auftrag: 2 bis 4 Zahlen mit Punkten, höchstens 32 Zeichen.</summary>
         private static bool IsOrderVersion(string v)
@@ -636,28 +650,24 @@ namespace DockPilot
         private static string RestartPipeName(string token) { return "Dock-Pilot-Updateauftrag-" + token; }
 
         /// <summary>
-        /// Kanal der alten Instanz: nur eine Instanz (gibt es den Namen schon, schlägt das Anlegen fehl), Zugriff nur für das
-        /// eigene Benutzerkonto. Ohne diese Freigabe dürfte die neue Instanz mit normalen Rechten den Kanal der erhöhten
-        /// nicht öffnen.
+        /// Kanal der alten Instanz: nur eine Instanz, Zugriff nur für das eigene Benutzerkonto (sonst dürfte die neue
+        /// Instanz mit normalen Rechten den Kanal der erhöhten nicht öffnen; wie bei der Einzelinstanz-Sperre).
         /// </summary>
-        private static System.IO.Pipes.NamedPipeServerStream CreateRestartPipe(string token)
+        private static NamedPipeServerStream CreateRestartPipe(string token)
         {
-            System.Security.Principal.SecurityIdentifier user = System.Security.Principal.WindowsIdentity.GetCurrent().User;
+            SecurityIdentifier user = WindowsIdentity.GetCurrent().User;
             if (user == null) throw new InvalidOperationException("Benutzerkonto nicht lesbar.");
-            System.IO.Pipes.PipeSecurity sec = new System.IO.Pipes.PipeSecurity();
-            sec.AddAccessRule(new System.IO.Pipes.PipeAccessRule(user,
-                System.IO.Pipes.PipeAccessRights.ReadWrite | System.IO.Pipes.PipeAccessRights.Synchronize,
-                System.Security.AccessControl.AccessControlType.Allow));
-            return new System.IO.Pipes.NamedPipeServerStream(RestartPipeName(token), System.IO.Pipes.PipeDirection.InOut, 1,
-                System.IO.Pipes.PipeTransmissionMode.Byte, System.IO.Pipes.PipeOptions.Asynchronous, 256, 256, sec);
+            PipeSecurity sec = new PipeSecurity();
+            sec.AddAccessRule(new PipeAccessRule(user, PipeAccessRights.ReadWrite | PipeAccessRights.Synchronize, AccessControlType.Allow));
+            return new NamedPipeServerStream(RestartPipeName(token), PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+                PipeOptions.Asynchronous, 256, 256, sec);
         }
 
         /// <summary>
-        /// Alte Instanz: auf die neue warten, prüfen, dass sie dieselbe EXE ist, Auftrag senden, Bestätigung lesen.
-        /// null = übernommen, sonst der Grund (für das Fehlerprotokoll).
+        /// Alte Instanz: auf die neue warten, prüfen, dass sie dieselbe EXE ist, Auftrag senden, Bestätigung lesen und mit
+        /// „DANKE“ quittieren. null = übernommen, sonst der Grund (für das Protokoll).
         /// </summary>
-        private static string HandOverRestart(System.IO.Pipes.NamedPipeServerStream pipe, string token, int self,
-            string version, string sha256, int timeout)
+        private static string HandOverRestart(NamedPipeServerStream pipe, string token, int self, string version, string sha256, int timeout)
         {
             Stopwatch timer = Stopwatch.StartNew();
             IAsyncResult wait = pipe.BeginWaitForConnection(null, null);
@@ -670,32 +680,38 @@ namespace DockPilot
             if (!IsThisExe((int)client))
                 return "Verbindung von einem anderen Programm (Prozess-ID " + client.ToString(CultureInfo.InvariantCulture) + ")";
             string order = RestartOrder + " " + token + " " + self.ToString(CultureInfo.InvariantCulture) + " " + version + " " + sha256;
-            string answer = PipeExchange(pipe, order, true, Math.Max(1000, timeout - (int)timer.ElapsedMilliseconds), null);
+            string answer = PipeExchange(pipe, order, Math.Max(1000, timeout - (int)timer.ElapsedMilliseconds));
             if (answer == null) return "keine Bestätigung des Updateauftrags";
             if (answer != "OK " + token) return "unerwartete Antwort der neuen Instanz";
+            // Danach schließt der Aufrufer den Kanal nur (kein Disconnect): Die Zeile bleibt für die neue Instanz lesbar,
+            // Disconnect würde sie verwerfen, wenn sie noch nicht gelesen ist
+            if (!PipeSend(pipe, "DANKE " + token, 2000)) return "Quittung an die neue Instanz nicht zugestellt";
             return null;
         }
 
         /// <summary>
-        /// Neue Instanz nach „--aktualisieren &lt;Prozess-ID&gt; &lt;Kennung&gt;“: den Auftrag über den Kanal der alten
-        /// Instanz übernehmen und bestätigen. Nur wenn das gelingt, wird ohne Rückfrage installiert. Geprüft wird, dass der
-        /// Kanal von genau der übergebenen Prozess-ID stammt, dass dieser Prozess dieselbe EXE ist und dass der Auftrag
-        /// Kennung und Prozess-ID enthält. version/sha256: das zugestimmte Release; installiert wird später nur, wenn das
-        /// dann gefundene Release genau diese Version und Prüfsumme hat. Solange die Verbindung besteht, läuft die alte Instanz noch; ihre Startzeit
-        /// (startTime) bindet das spätere Warten auf ihr Ende (WaitForOldInstance) an genau diesen Prozess.
-        /// Läuft vor der Einzelinstanz-Sperre (die alte Instanz hält sie noch). null = übernommen, sonst der Grund.
+        /// Neue Instanz nach „--aktualisieren &lt;Prozess-ID&gt; &lt;Kennung&gt;“: den Auftrag über den Kanal der alten Instanz
+        /// übernehmen, bestätigen und auf die Quittung „DANKE“ warten (ab 1.114, höchstens 5 s). Nur wenn das alles gelingt,
+        /// wird ohne Rückfrage installiert. Geprüft wird, dass der Kanal
+        /// von genau der übergebenen Prozess-ID stammt, dass dieser Prozess dieselbe EXE ist und dass der Auftrag Kennung
+        /// und Prozess-ID enthält. oldStart = Startzeit der alten Instanz, gelesen vor der Bestätigung (solange sie
+        /// sicher noch läuft), für WaitForOldInstance. version/sha256: das zugestimmte Release; installiert wird
+        /// später ohne Rückfrage nur, wenn das dann gefundene Release genau diese Version und Prüfsumme hat.
+        /// null = übernommen, sonst der Grund.
         /// </summary>
-        public static string AcceptRestart(int oldPid, string token, out long startTime, out string version, out string sha256)
+        public static string AcceptRestart(int oldPid, string token, out long oldStart, out string version, out string sha256)
         {
-            startTime = 0;
+            oldStart = 0;
             version = null;
             sha256 = null;
             if (!IsAttemptId(token)) return "ohne gültige Kennung";
             if (oldPid <= 0 || oldPid == Process.GetCurrentProcess().Id) return "ohne gültige Prozess-ID der alten Instanz";
             try
             {
-                using (System.IO.Pipes.NamedPipeClientStream pipe = new System.IO.Pipes.NamedPipeClientStream(".", RestartPipeName(token),
-                    System.IO.Pipes.PipeDirection.InOut, System.IO.Pipes.PipeOptions.None))
+                // Asynchronous: Schließen bricht ein laufendes Lesen ab (PipeStep). Identification: Die Gegenseite darf nur
+                // feststellen, welches Benutzerkonto verbunden ist, nicht mit dessen Rechten handeln
+                using (NamedPipeClientStream pipe = new NamedPipeClientStream(".", RestartPipeName(token), PipeDirection.InOut,
+                    PipeOptions.Asynchronous, TokenImpersonationLevel.Identification))
                 {
                     try { pipe.Connect(5000); }
                     catch (TimeoutException) { return "kein Updateauftrag der alten Instanz vorhanden"; }
@@ -708,16 +724,14 @@ namespace DockPilot
                     long start = StartFileTime(oldPid);
                     if (start <= 0) return "Startzeit der alten Instanz nicht lesbar";
                     string head = RestartOrder + " " + token + " " + oldPid.ToString(CultureInfo.InvariantCulture) + " ";
-                    Predicate<string> valid = delegate (string line)
-                    {
-                        if (line == null || !line.StartsWith(head, StringComparison.Ordinal)) return false;
-                        string[] rest = line.Substring(head.Length).Split(' ');
-                        return rest.Length == 2 && IsOrderVersion(rest[0]) && IsOrderSha(rest[1]);
-                    };
-                    string reply = PipeExchange(pipe, "OK " + token, false, 5000, valid);
-                    if (!valid(reply)) return "Updateauftrag nicht übernommen";
-                    string[] parts = reply.Substring(head.Length).Split(' ');
-                    startTime = start;
+                    string order = PipeExchange(pipe, null, 5000);
+                    if (order == null) return "kein Updateauftrag erhalten";
+                    string[] parts = order.StartsWith(head, StringComparison.Ordinal) ? order.Substring(head.Length).Split(' ') : new string[0];
+                    if (parts.Length != 2 || !IsOrderVersion(parts[0]) || !IsOrderSha(parts[1])) return "Updateauftrag ungültig";
+                    string thanks = PipeExchange(pipe, "OK " + token, ThanksTimeout);
+                    if (thanks == null) return "keine Quittung der alten Instanz";
+                    if (thanks != "DANKE " + token) return "unerwartete Quittung der alten Instanz";
+                    oldStart = start;
                     version = parts[0];
                     sha256 = parts[1].ToLowerInvariant();
                     return null;
@@ -727,38 +741,47 @@ namespace DockPilot
         }
 
         /// <summary>
-        /// Eine Zeile austauschen, mit Zeitlimit (danach schließt der Aufrufer den Kanal, das bricht das Lesen ab).
-        /// sendFirst = true: send schicken, dann eine Zeile lesen und liefern. sendFirst = false: eine Zeile lesen; nur wenn
-        /// accept sie annimmt, send schicken und warten, bis die Gegenseite sie gelesen hat. Liefert die gelesene Zeile
-        /// oder null.
+        /// Ein Schritt über den Kanal: send schicken (falls angegeben) und eine Zeile lesen. Liefert die Zeile oder null, wenn
+        /// innerhalb von timeout Millisekunden keine kam oder die Gegenseite geschlossen hat.
         /// </summary>
-        private static string PipeExchange(System.IO.Pipes.PipeStream pipe, string send, bool sendFirst, int timeout, Predicate<string> accept)
+        private static string PipeExchange(PipeStream pipe, string send, int timeout)
         {
-            string result = null;
-            Thread t = new Thread(delegate ()
+            return PipeStep(pipe, delegate ()
             {
-                try
-                {
-                    byte[] data = Encoding.ASCII.GetBytes(send + "\n");
-                    if (sendFirst)
-                    {
-                        pipe.Write(data, 0, data.Length);
-                        pipe.Flush();
-                        result = ReadPipeLine(pipe);
-                        return;
-                    }
-                    string line = ReadPipeLine(pipe);
-                    if (line == null || accept == null || !accept(line)) { result = line; return; }
-                    pipe.Write(data, 0, data.Length);
-                    pipe.Flush();
-                    pipe.WaitForPipeDrain();
-                    result = line;
-                }
-                catch { result = null; }
+                if (send != null) WritePipeLine(pipe, send);
+                return ReadPipeLine(pipe);
+            }, timeout);
+        }
+
+        /// <summary>Eine Zeile schicken, ohne auf eine Antwort zu warten; false, wenn die Gegenseite geschlossen hat.</summary>
+        private static bool PipeSend(PipeStream pipe, string send, int timeout)
+        {
+            return PipeStep(pipe, delegate () { WritePipeLine(pipe, send); return send; }, timeout) != null;
+        }
+
+        /// <summary>
+        /// Höchstens timeout Millisekunden auf einen Schritt warten (ab 1.114, Muster FlatOut 2 Controller, Starthelfer.MitFrist).
+        /// Läuft die Frist ab, wird der Kanal sofort geschlossen: Das bricht ein noch laufendes Lesen oder Schreiben ab (dafür
+        /// öffnen ihn beide Seiten mit PipeOptions.Asynchronous), nichts bleibt im Hintergrund hängen. Danach ist er nicht mehr
+        /// benutzbar. Liefert das Ergebnis des Schritts, null bei Fristablauf oder Fehler.
+        /// </summary>
+        private static string PipeStep(PipeStream pipe, Func<string> step, int timeout)
+        {
+            Task<string> t = Task.Run(delegate ()
+            {
+                try { return step(); }
+                catch (Exception) { return null; } // Gegenseite beendet oder Kanal nach Fristablauf geschlossen
             });
-            t.IsBackground = true;
-            t.Start();
-            return t.Join(timeout) ? result : null;
+            if (t.Wait(timeout)) return t.Result;
+            pipe.Dispose();
+            return null;
+        }
+
+        private static void WritePipeLine(Stream s, string line)
+        {
+            byte[] data = Encoding.ASCII.GetBytes(line + "\n");
+            s.Write(data, 0, data.Length);
+            s.Flush();
         }
 
         /// <summary>Eine Zeile (ASCII, ohne Zeilenende, höchstens 200 Zeichen) lesen; null bei Ende oder zu lang.
@@ -811,50 +834,18 @@ namespace DockPilot
         [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         private static extern bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder name, ref int size);
 
-        internal enum DesktopStart { Started, Failed, Unclear }
-
-        [DllImport("user32.dll")]
-        private static extern bool AllowSetForegroundWindow(int processId);
-
-        /// <summary>
-        /// Läuft Dock Pilot als Administrator: Programm, Datei, Ordner oder Adresse über die Windows-Oberfläche mit deren
-        /// normalen Rechten öffnen (globale Vorgabe vom 23.12.2026, ab 1.111; Vorlage Monitor Dimmer, UserStarter).
-        /// Failed = nicht möglich (Oberfläche nicht nachweislich normal, anderes Konto, Fehler) – der Aufrufer startet dann
-        /// nicht ersatzweise mit Administratorrechten. Unclear = keine Antwort in der Frist; der Aufruf läuft weiter und das
-        /// Ziel kann sich noch öffnen.
-        /// </summary>
-        /// <param name="show">1 = normal, 2 = minimiert, 3 = maximiert</param>
-        internal static DesktopStart StartAsDesktop(string file, string args, string dir, int show)
-        {
-            try
-            {
-                bool otherUser;
-                if (!ShellIsNormal(out otherUser))
-                {
-                    Log.Write("Start", otherUser
-                        ? "Start mit normalen Rechten nicht möglich – die Windows-Oberfläche gehört einem anderen Benutzerkonto."
-                        : "Start mit normalen Rechten nicht möglich – die Windows-Oberfläche läuft nicht nachweislich mit normalen Rechten.");
-                    return DesktopStart.Failed;
-                }
-                AllowSetForegroundWindow(-1); // das neue Fenster darf nach vorne kommen
-                ShellExecuteAsDesktop(file, args ?? "", dir ?? "", show);
-                return DesktopStart.Started;
-            }
-            catch (TimeoutException ex) { Log.Write("Start", ex); return DesktopStart.Unclear; }
-            catch (Exception ex) { Log.Write("Start", ex); return DesktopStart.Failed; }
-        }
-
         /// <summary>
         /// Programm über den Explorer der Windows-Oberfläche starten (läuft dann mit dessen Rechten, also normal):
         /// ShellWindows → Desktop-Fenster → IShellBrowser → aktive Ansicht → Hintergrund-Objekt → Application
-        /// (IShellDispatch2) → ShellExecute. Läuft auf einem eigenen STA-Thread, egal von wo aus aufgerufen.
+        /// (IShellDispatch2) → ShellExecute. Läuft auf einem eigenen STA-Thread, egal von wo aus aufgerufen. Nur für den
+        /// Neustart beim Update; Dock-Einträge, Dateien und Ordner öffnet ShellOpen (dort ohne Warten).
         /// </summary>
-        private static void ShellExecuteAsDesktop(string file, string args, string dir, int show)
+        private static void ShellExecuteAsDesktop(string file, string args, string dir)
         {
             Exception error = null;
             Thread t = new Thread(delegate ()
             {
-                try { ShellExecuteAsDesktopSta(file, args, dir, show); }
+                try { ShellExecuteAsDesktopSta(file, args, dir); }
                 catch (Exception ex) { error = ex; }
             });
             t.SetApartmentState(ApartmentState.STA);
@@ -864,7 +855,7 @@ namespace DockPilot
             if (error != null) throw error;
         }
 
-        private static void ShellExecuteAsDesktopSta(string file, string args, string dir, int show)
+        private static void ShellExecuteAsDesktopSta(string file, string args, string dir)
         {
             object windows = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("9BA05972-F6A8-11CF-A442-00A0C90A8F39"))); // ShellWindows
             try
@@ -885,7 +876,7 @@ namespace DockPilot
                 // IShellFolderViewDual.Application → IShellDispatch2.ShellExecute (spätes Binden über IDispatch, ohne „dynamic“)
                 object shell = background.GetType().InvokeMember("Application", System.Reflection.BindingFlags.GetProperty, null, background, null);
                 shell.GetType().InvokeMember("ShellExecute", System.Reflection.BindingFlags.InvokeMethod, null, shell,
-                    new object[] { file, args, dir, "open", show });
+                    new object[] { file, args, dir, "open", 1 /* SW_SHOWNORMAL */ });
             }
             finally { Marshal.FinalReleaseComObject(windows); }
         }
@@ -976,8 +967,8 @@ namespace DockPilot
                 if (proc == IntPtr.Zero) return false;
                 if (!OpenProcessToken(proc, 0x0008, out token)) { token = IntPtr.Zero; return false; } // TOKEN_QUERY
                 int elevated, len;
-                if (!GetTokenInformation(token, 20, out elevated, 4, out len) || elevated != 0) return false; // TokenElevation
-                // Benutzer-SID der Oberfläche (TokenUser) mit dem eigenen Konto vergleichen
+                // zuerst das Konto (ab 1.114): Benutzer-SID der Oberfläche (TokenUser) mit dem eigenen Konto vergleichen. Sonst
+                // gälte die Oberfläche eines anderen Administrators in AlwaysElevated als „keine normalen Rechte“
                 bool same = false;
                 try
                 {
@@ -995,7 +986,8 @@ namespace DockPilot
                 }
                 catch { same = false; }
                 if (!same) { otherUser = true; return false; }
-                return true;
+                // dann die Rechte (TokenElevation)
+                return GetTokenInformation(token, 20, out elevated, 4, out len) && elevated == 0;
             }
             catch { return false; }
             finally
@@ -1355,7 +1347,11 @@ namespace DockPilot
             // Ab hier wird Dock Pilot gleich beendet: keine neue Arbeit mehr beginnen (Work) und laufende abwarten,
             // bevor das Update-Skript startet (höchstens 2 Minuten; sonst Abbruch ohne Änderung, Sperre wieder offen)
             if (!Work.Close(120000))
-                throw new Exception(L.T("Dock Pilot ist gerade beschäftigt. Bitte das Update später noch einmal starten."));
+            {
+                Exception busy = new Exception(L.T("Dock Pilot ist gerade beschäftigt. Bitte das Update später noch einmal starten."));
+                busy.Data[PostponedKey] = true; // für InstallSilently: nur verschoben, nicht gescheitert
+                throw busy;
+            }
             string logFile = LogFor(attemptId);
             string exe = Application.ExecutablePath;
             // Ohne normale Rechte (AlwaysElevated) läuft Dock Pilot schon erhöht: dann immer der geschützte Weg, auch wenn
@@ -1450,8 +1446,10 @@ namespace DockPilot
             catch (System.ComponentModel.Win32Exception ex)
             {
                 WriteStartFile(startFile, "ABBRUCH");
-                if (ex.NativeErrorCode == 1223) throw new Exception(L.F("{0} abgebrochen (Administratorrechte nicht erteilt).", what));
-                throw;
+                if (ex.NativeErrorCode != 1223) throw;
+                Exception declined = new Exception(L.F("{0} abgebrochen (Administratorrechte nicht erteilt).", what));
+                declined.Data[AdminDeclinedKey] = true; // für InstallSilently
+                throw declined;
             }
             catch { WriteStartFile(startFile, "ABBRUCH"); throw; }
             int id = 0;
@@ -2045,7 +2043,8 @@ namespace DockPilot
                 if (MessageBox.Show(owner,
                     L.F("Dock Pilot läuft gerade mit Administratorrechten. Für das Update startet Dock Pilot mit normalen Rechten neu und installiert dann Version {0}.\nDie Einstellungen bleiben erhalten.\n\nJetzt aktualisieren?", AppInfo.ShortVersion(release.Version)),
                     "Update", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                if (RestartUnelevated(owner == null, release))
+                bool postponed;
+                if (RestartUnelevated(owner == null, release, out postponed))
                 {
                     if (ExitRequested != null) ExitRequested(null, EventArgs.Empty);
                     return;
@@ -2097,9 +2096,68 @@ namespace DockPilot
             });
         }
 
+        // ------------------------------------------------------------------ Automatisch aktualisieren: nicht im Kreis (ab 1.114)
+        // Regel vom 30.12.2026 (Vorlage: WindowGrid 1.126): Nach einem gescheiterten Update bis zum nächsten eigenen
+        // Programmstart nichts mehr von selbst installieren (BlockAuto), eine Version mit abgelehnten Administratorrechten gar
+        // nicht mehr (Settings.UpdateDeclined). „Jetzt aktualisieren“ von Hand geht immer. TrayContext fragt AutoAllowed vor
+        // jedem automatischen Update.
+
+        private const string AdminDeclinedKey = "AdminAbgelehnt", PostponedKey = "Verschoben";
+
+        /// <summary>
+        /// Ein Update ist gescheitert: bis zum nächsten eigenen Programmstart nichts mehr von selbst installieren, sonst startet
+        /// sich das Programm im Kreis neu. Gilt nur für diesen Prozess und nicht für „Jetzt aktualisieren“ von Hand. Nicht
+        /// aufrufen, wenn das Update nur verschoben ist, weil das Programm beschäftigt ist.
+        /// </summary>
+        public static void BlockAuto() { _autoBlocked = true; }
+
+        private static bool _autoBlocked; // nur UI-Thread
+
+        /// <summary>
+        /// Das automatische Update ist nur verschoben, weil Dock Pilot beschäftigt ist (im UI-Thread): kein Fehlschlag, keine
+        /// Sperre. Der Empfänger versucht es später noch einmal.
+        /// </summary>
+        public static Action Postponed;
+
+        /// <summary>
+        /// Das Update-Skript läuft schon, aber Dock Pilot hat sich nicht beendet, weil es noch beschäftigt war: Das Skript
+        /// bricht ohne Änderung ab, danach darf wieder ein Update beginnen (bis dahin sperrt ScriptRunning).
+        /// </summary>
+        public static void ExitPostponed()
+        {
+            Interlocked.Exchange(ref _busy, 0);
+            Work.Open();
+        }
+
+        /// <summary>
+        /// Beim automatischen Update wurde die Abfrage nach Administratorrechten abgelehnt (im UI-Thread). Übergibt die Version
+        /// dieses Auftrags, Available kann inzwischen eine andere sein. Der Empfänger speichert sie (Settings.UpdateDeclined).
+        /// </summary>
+        public static Action<string> AdminDeclined;
+
+        /// <summary>
+        /// Darf die verfügbare Version von selbst installiert werden? Nein nach einem gescheiterten Update (BlockAuto) und
+        /// solange sie nicht neuer ist als die Version, für die der Benutzer die Administratorrechte abgelehnt hat.
+        /// </summary>
+        public static bool AutoAllowed(Settings s)
+        {
+            ReleaseInfo r = Available;
+            return !_autoBlocked && r != null && !IsDeclined(r.Version, s.UpdateDeclined);
+        }
+
+        /// <summary>true, wenn <paramref name="version"/> nicht neuer ist als die abgelehnte (Vergleich Haupt.Neben).</summary>
+        internal static bool IsDeclined(string version, string declined)
+        {
+            Version v, d;
+            if (!Version.TryParse(declined, out d)) return false; // nichts abgelehnt
+            if (!Version.TryParse(version, out v)) return true;
+            return v.Major < d.Major || v.Major == d.Major && v.Minor <= d.Minor;
+        }
+
         /// <summary>
         /// Automatisch aktualisieren: ohne Rückfrage herunterladen und installieren (nur mit ZIP, nicht im Projektordner).
-        /// Fehler ohne Meldung: Die Hinweise bleiben, die Kurzmeldung steht mit „Details“ im Info-Fenster.
+        /// Fehler ohne Meldung: Die Hinweise bleiben, die Kurzmeldung steht mit „Details“ im Info-Fenster. Danach versucht es
+        /// dieser Prozess nicht noch einmal von selbst (BlockAuto bzw. AdminDeclined), außer es war nur verschoben (Postponed).
         /// </summary>
         public static void InstallSilently(Control invoker, bool tray) { InstallSilently(invoker, tray, null); }
 
@@ -2120,6 +2178,10 @@ namespace DockPilot
                         if (error != null)
                         {
                             _installError = (error.Data["Detail"] as string) ?? error.Message;
+                            if (error.Data.Contains(PostponedKey)) { if (Postponed != null) Postponed(); }
+                            // abgelehnt: genau diese Version merken (hebt sich mit einer neueren oder dem Schalter auf), sonst sperren
+                            else if (error.Data.Contains(AdminDeclinedKey) && AdminDeclined != null) AdminDeclined(release.Version);
+                            else BlockAuto();
                             if (failed != null) failed(error.Message);
                             return;
                         }

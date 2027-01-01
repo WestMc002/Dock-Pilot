@@ -295,6 +295,11 @@ Einstellungen, kein Dialog offen); sonst wird es alle 5 Minuten erneut versucht.
 Dock Pilot startet danach von selbst neu, im Infobereich bzw. mit offenem
 Einstellungsfenster, wenn es vorher offen war. Liegt Dock Pilot unter "Programme",
 fragt Windows bei jedem Update nach Administratorrechten.
+Scheitert ein Update, versucht Dock Pilot es erst nach dem nächsten Programmstart
+wieder von selbst. Wird die Abfrage nach Administratorrechten abgelehnt, installiert
+Dock Pilot diese Version nicht mehr von selbst, sondern erst wieder eine neuere oder
+wenn "Automatisch aktualisieren" aus- und wieder eingeschaltet und gespeichert wird.
+"Jetzt aktualisieren" geht immer.
 Lässt sich Dock Pilot nach dem Update nicht starten, erscheint eine Meldung: Die
 Windows-Sicherheit kann neue, noch unbekannte Programme blockieren (Regel
 "Erweiterten Schutz gegen Ransomware verwenden", nachzulesen im Schutzverlauf).

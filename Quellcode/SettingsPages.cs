@@ -552,6 +552,7 @@ namespace DockPilot
             _tip.SetToolTip(_autoInstallLabel, L.T("Eine neue Version ohne Rückfrage installieren, sobald Dock Pilot nicht beschäftigt ist. Dock Pilot startet danach von selbst neu (im Infobereich, wenn das Fenster vorher zu war)."));
             _tip.SetToolTip(_autoInstall, L.T("Eine neue Version ohne Rückfrage installieren, sobald Dock Pilot nicht beschäftigt ist. Dock Pilot startet danach von selbst neu (im Infobereich, wenn das Fenster vorher zu war)."));
             _updateCheck.CheckedChanged += delegate { SyncAutoInstall(); };
+            _autoInstall.CheckedChanged += delegate { if (_autoInstall.Checked) _autoInstallTurnedOn = true; };
             if (Demo.Active) _autoInstall.Enabled = false;
 
             Card backup = AddCard(page, L.T("Sichern und Wiederherstellen"), 4);

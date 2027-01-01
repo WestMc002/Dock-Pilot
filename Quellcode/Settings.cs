@@ -135,6 +135,9 @@ namespace DockPilot
         public bool FirstRun = true;
         public bool UpdateCheck = true;           // kurz nach jedem Start (und alle 6 Stunden) auf GitHub nach neuen Versionen sehen
         public bool AutoInstall = false;          // neue Version ohne Rückfrage installieren, sobald Dock Pilot nicht beschäftigt ist
+        // Administratorrechte beim automatischen Update abgelehnt: diese Version nicht mehr von selbst installieren (ab 1.114,
+        // Updater.AutoAllowed). Nur lokal: nicht in der Sicherung, zählt nicht als ungespeicherte Änderung.
+        public string UpdateDeclined = "";
         public bool KeepOldTask = false;          // alte Aufgabe „Dock Pilot“ (Autostart mit Administratorrechten) behalten, nicht mehr fragen
         public string LastUpdateCheck = "";       // Zeitpunkt der letzten erfolgreichen Prüfung (UTC, ISO 8601)
         public bool NavPinned = true;             // Einstellungsfenster: Navigation angepinnt (wird sofort gespeichert)
@@ -167,7 +170,7 @@ namespace DockPilot
             HideOnFullscreen = o.HideOnFullscreen; Locked = o.Locked; Animate = o.Animate; Language = o.Language;
             AnimSpeed = o.AnimSpeed; AlwaysOnTop = o.AlwaysOnTop; RaiseOnHover = o.RaiseOnHover;
             HotkeyModifiers = o.HotkeyModifiers; HotkeyKey = o.HotkeyKey;
-            FirstRun = o.FirstRun; UpdateCheck = o.UpdateCheck; AutoInstall = o.AutoInstall; KeepOldTask = o.KeepOldTask; LastUpdateCheck = o.LastUpdateCheck; NavPinned = o.NavPinned;
+            FirstRun = o.FirstRun; UpdateCheck = o.UpdateCheck; AutoInstall = o.AutoInstall; UpdateDeclined = o.UpdateDeclined ?? ""; KeepOldTask = o.KeepOldTask; LastUpdateCheck = o.LastUpdateCheck; NavPinned = o.NavPinned;
             MenuFontSize = o.MenuFontSize; MenuIconSize = o.MenuIconSize; MenuRowSpacing = o.MenuRowSpacing; MenuMaxWidth = o.MenuMaxWidth;
             MenuMaxItems = o.MenuMaxItems; MenuExtensions = o.MenuExtensions; MenuHidden = o.MenuHidden; MenuOpenEntry = o.MenuOpenEntry; MenuSubDelay = o.MenuSubDelay;
             for (int i = 0; i < ExtraDocks; i++) Extra[i] = o.Extra[i].Clone();
@@ -313,6 +316,8 @@ namespace DockPilot
             s.FirstRun = Ini.GetBool(v, "ErsterStart", s.FirstRun);
             s.UpdateCheck = Ini.GetBool(v, "UpdatesPruefen", s.UpdateCheck);
             s.AutoInstall = Ini.GetBool(v, "AutomatischAktualisieren", s.AutoInstall);
+            string declined;
+            if (v.TryGetValue("UpdateAbgelehnt", out declined)) s.UpdateDeclined = declined.Trim();
             s.MenuFontSize = Ini.GetInt(v, "OrdnermenueSchrift", s.MenuFontSize, 80, 160);
             s.MenuIconSize = Ini.GetInt(v, "OrdnermenueSymbol", s.MenuIconSize, 16, 48);
             s.MenuRowSpacing = Ini.GetInt(v, "OrdnermenueZeilenabstand", s.MenuRowSpacing, 0, 2);
@@ -371,6 +376,25 @@ namespace DockPilot
         }
 
         /// <summary>Inhalt der Einstellungsdatei (auch zum Vergleichen, ob sich etwas geändert hat).</summary>
+        private const string DeclinedKey = "UpdateAbgelehnt=";
+        private const string DeclinedNote = "; Version, fuer die beim automatischen Update die Administratorrechte abgelehnt wurden (leer = keine), nicht in der Sicherung";
+
+        /// <summary>Inhalt der Einstellungsdatei für die Sicherung: ohne die Zeilen, die nur auf diesem PC gelten.</summary>
+        internal static byte[] ForBackup(byte[] data)
+        {
+            StringBuilder sb = new StringBuilder();
+            string text = Encoding.UTF8.GetString(data); // eine Kennung am Anfang (BOM) bleibt als Zeichen erhalten
+            for (int at = 0; at < text.Length; )
+            {
+                int end = text.IndexOf('\n', at);
+                end = end < 0 ? text.Length : end + 1;
+                string line = text.Substring(at, end - at), start = line.TrimStart();
+                if (!start.StartsWith(DeclinedKey, StringComparison.OrdinalIgnoreCase) && line.TrimEnd() != DeclinedNote) sb.Append(line);
+                at = end;
+            }
+            return new UTF8Encoding(false).GetBytes(sb.ToString());
+        }
+
         public string ToIniText()
         {
             StringBuilder sb = new StringBuilder();
@@ -442,6 +466,8 @@ namespace DockPilot
             sb.AppendLine("UpdatesPruefen=" + B(UpdateCheck));
             sb.AppendLine("; Neue Version ohne Rueckfrage installieren, sobald Dock Pilot nicht beschaeftigt ist (1 = ja)");
             sb.AppendLine("AutomatischAktualisieren=" + B(AutoInstall));
+            sb.AppendLine(DeclinedNote);
+            sb.AppendLine(DeclinedKey + (UpdateDeclined ?? "").Replace("\r", "").Replace("\n", ""));
             sb.AppendLine("; Alte Aufgabe \"Dock Pilot\" (Autostart mit Administratorrechten) behalten und nicht mehr nachfragen (1 = ja)");
             sb.AppendLine("AlteAufgabeBehalten=" + B(KeepOldTask));
             sb.AppendLine("LetzteUpdatePruefung=" + LastUpdateCheck);

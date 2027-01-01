@@ -494,7 +494,7 @@ namespace DockPilot
                 }));
                 string cmd = IconLoader.Expand(it.Command);
                 bool local = false;
-                try { local = Path.IsPathRooted(cmd) && (File.Exists(cmd) || Directory.Exists(cmd)); } catch { }
+                try { local = Path.IsPathRooted(cmd) && (Shell.LeaveToWindows(cmd) || File.Exists(cmd) || Directory.Exists(cmd)); } catch { }
                 if (local) items.Add(mb.Item(L.T("Speicherort öffnen"), MenuHelper.Folder, delegate { Shell.ShowInExplorer(cmd); }));
                 if (IsRecycleBin(it))
                 {

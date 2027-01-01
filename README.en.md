@@ -56,9 +56,9 @@ Run `Erstellen.bat` in the project folder. It
 - compiles with the C# compiler of .NET Framework 4 (no other software needed),
 - assigns the version number automatically (Major.Minor.Year.MonthDay),
 - keeps the previous EXE and backs up the project to `Backup`,
-- optionally creates the screenshots for this page (`"Dock Pilot.exe" --screenshots`, sample data only),
-- optionally creates the signed release package (folder `Release`; signing needs the publisher's private key, which is not part of this repository – self-built copies simply skip this step),
-- starts the new Dock Pilot.
+- finally asks for “1 Nur Testbau” (test build only) or “2 Release” (no answer within 10 seconds = 1). “2 Release” also creates the signed package and starts a test VM; this only works with the publisher's signing key, for your own build “1 Nur Testbau” is enough.
+
+The screenshots for this page are created with `"Dock Pilot.exe" --screenshots` (sample data only).
 
 ## Screenshots
 

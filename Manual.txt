@@ -281,6 +281,11 @@ otherwise it tries again every 5 minutes. Dock Pilot then restarts by itself,
 in the notification area or with the settings window open if it was open
 before. If Dock Pilot is located under "Program Files", Windows asks for
 administrator rights with every update.
+If an update fails, Dock Pilot does not try again by itself until the next
+program start. If you decline the request for administrator rights, Dock Pilot
+no longer installs this version by itself, only a newer one or after "Update
+automatically" has been switched off and on again and saved. "Update now"
+always works.
 If Dock Pilot cannot be started after the update, a message appears: Windows
 Security may block new programs it does not know yet (rule "Use advanced
 protection against ransomware", listed in the protection history). The update

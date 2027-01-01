@@ -386,6 +386,12 @@ namespace DockPilot
                 f.TopMost = true;
                 f.Activate();
                 Pump(1500); // Aufbau und Zeichnen abwarten
+                if (f is ItemDialog)
+                {
+                    // Windows Forms wählt beim Aktivieren das erste Feld aus: kein Feld markiert aufnehmen
+                    f.ActiveControl = null;
+                    Pump(200);
+                }
                 RECT r;
                 Rectangle bounds = DwmGetWindowAttribute(f.Handle, DWMWA_EXTENDED_FRAME_BOUNDS, out r, Marshal.SizeOf(typeof(RECT))) == 0
                     ? Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom)

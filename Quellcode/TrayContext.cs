@@ -157,6 +157,11 @@ namespace DockPilot
             if (afterUpdate)
             {
                 string result = Updater.LastResult(Program.UpdateAttempt);
+                if (result == null || !result.StartsWith("OK ", StringComparison.Ordinal))
+                {
+                    Updater.BlockAuto(); // sonst käme derselbe Versuch gleich wieder (Neustart im Kreis)
+                    if (result == null) Log.Write("Update", "Kein Ergebnis des Updates gefunden.");
+                }
                 // kurze, verständliche Meldung; der technische Text steht im Fehlerprotokoll
                 if (result != null && result.StartsWith("OK "))
                     _tray.ShowBalloonTip(6000, L.T("Dock Pilot aktualisiert"), L.F("Version {0} ist installiert.", AppInfo.ShortVersion(result.Substring(2).Trim())), ToolTipIcon.Info);
@@ -179,6 +184,13 @@ namespace DockPilot
             {
                 _invoker.BeginInvoke((MethodInvoker)delegate { Updater.InstallInteractive(VisibleForm, _invoker, null); });
             };
+            Updater.AdminDeclined = delegate (string version)
+            {
+                _settings.UpdateDeclined = version;
+                _settings.Save();
+                Log.Write("Update", "Administratorrechte abgelehnt – Version " + version + " wird nicht mehr von selbst installiert.");
+            };
+            Updater.Postponed = delegate { RetryAutoUpdate(); };
             Updater.AvailableChanged += delegate { NotifyUpdate(); };
             Updater.ExitRequested += delegate { ExitWhenIdle(); };
             _tray.BalloonTipClicked += delegate
@@ -208,13 +220,17 @@ namespace DockPilot
             // Vorgabe vom 13.12.2026). Sonst bliebe „--aktualisieren“ für die ganze Laufzeit gesetzt und verhinderte z. B.
             // den Neustart mit normalen Rechten beim automatischen Update (TryAutoUpdate).
             if (Program.InstallNow && (Demo.Active || Autostart.IsElevated))
+            {
+                Updater.BlockAuto();
                 EndInstallNow(Demo.Active ? "Screenshot-Modus" : "läuft mit Administratorrechten", false);
+            }
             if (Program.InstallNow)
                 Updater.CheckAsync(_settings, _invoker, false, delegate
                 {
                     ReleaseInfo found = Updater.Available;
-                    if (found == null || !Updater.CanInstall())
+                    if (found == null || !Updater.CanInstall() || Updater.Busy)
                     {
+                        Updater.BlockAuto();
                         EndInstallNow(found == null ? "kein Update gefunden" : "Update hier nicht installierbar", true);
                         return;
                     }
@@ -224,16 +240,19 @@ namespace DockPilot
                         Log.Write("Update", "Updateauftrag für Version " + Program.ApprovedVersion + ", gefunden wurde " +
                             found.Version + " (oder eine andere Prüfsumme) – nicht ohne neue Zustimmung installiert.");
                         Program.InstallNow = false;
+                        Updater.BlockAuto();
                         Updater.InstallInteractive(VisibleForm, _invoker, null);
                         return;
                     }
                     Updater.InstallSilently(_invoker, trayOnly, delegate (string error)
                     {
-                        EndInstallNow("Installation fehlgeschlagen", true);
+                        // von selbst nicht noch einmal (InstallSilently ruft BlockAuto auf), außer es war nur verschoben
+                        EndInstallNow("Installation fehlgeschlagen oder verschoben", true);
                         MessageBox.Show(L.F("Update nicht installiert – Dock Pilot läuft in der bisherigen Version weiter.\n\n{0}", error),
                             AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     });
                 });
+            if (Program.OldInstanceUnclear) Updater.BlockAuto(); // Updateauftrag ohne Installation
             if (Program.OldInstanceUnclear && !Demo.Active)
                 _invoker.BeginInvoke((MethodInvoker)delegate
                 {
@@ -249,7 +268,8 @@ namespace DockPilot
 
         /// <summary>
         /// Übernommenen Updateauftrag beenden, ohne zu installieren: Merker zurücksetzen, Grund ins Fehlerprotokoll und
-        /// (wenn gewünscht) die normale Update-Prüfung mit automatischem Aktualisieren starten.
+        /// (wenn gewünscht) die normale Update-Prüfung starten. Ist der Auftrag gescheitert, sperrt der Aufrufer vorher das
+        /// automatische Aktualisieren bis zum nächsten eigenen Programmstart (ab 1.114, Updater.BlockAuto).
         /// </summary>
         private void EndInstallNow(string reason, bool check)
         {
@@ -434,28 +454,39 @@ namespace DockPilot
         /// <summary>
         /// Automatisch aktualisieren (globale Vorgabe): neue Version ohne Rückfrage installieren, wenn der Schalter an ist,
         /// das Release ein ZIP hat und Dock Pilot nicht im Projektordner läuft. Beschäftigt (Menü offen, Symbol wird
-        /// gezogen, ungespeicherte Einstellungen, ein Dialog offen) → in 5 Minuten erneut versuchen.
+        /// gezogen, ungespeicherte Einstellungen, ein Dialog offen) → in 5 Minuten erneut versuchen. Nach einem
+        /// gescheiterten Update oder abgelehnten Administratorrechten nicht von selbst wiederholen (ab 1.114, Updater.AutoAllowed).
         /// </summary>
         private void TryAutoUpdate()
         {
             if (Demo.Active || !_settings.UpdateCheck || !_settings.AutoInstall || DataFile.SettingsBlocked) return;
+            if (!Updater.AutoAllowed(_settings)) return;
             // läuft Dock Pilot mit Administratorrechten: mit normalen Rechten neu starten und dort installieren
             // (nie nach „--aktualisieren“, damit sich nichts im Kreis startet)
             bool restart = !Program.InstallNow && Updater.OnlyElevationBlocks();
             if (!restart && !Updater.CanInstall()) return;
             if (BusyForUpdate())
             {
-                _autoRetry.Stop();
-                _autoRetry.Start();
+                RetryAutoUpdate();
                 return;
             }
             _autoRetry.Stop();
             if (restart)
             {
-                if (Updater.RestartUnelevated(VisibleForm == null, Updater.Available)) ExitWhenIdle();
+                bool postponed;
+                if (Updater.RestartUnelevated(VisibleForm == null, Updater.Available, out postponed)) ExitWhenIdle();
+                else if (postponed) RetryAutoUpdate();
+                else Updater.BlockAuto();
                 return;
             }
             Updater.InstallSilently(_invoker, VisibleForm == null);
+        }
+
+        /// <summary>Automatisches Update verschoben, weil Dock Pilot beschäftigt ist: in 5 Minuten erneut versuchen.</summary>
+        private void RetryAutoUpdate()
+        {
+            _autoRetry.Stop();
+            _autoRetry.Start();
         }
 
         private bool BusyForUpdate()
@@ -810,7 +841,8 @@ namespace DockPilot
         /// <summary>
         /// Für ein Update beenden: unmittelbar vorher noch einmal prüfen, ob Arbeit läuft (Work, z. B. aus einer offenen
         /// Rückfrage heraus). Dann höchstens 45 s warten; läuft sie danach noch, nicht beenden und die Sperre wieder
-        /// öffnen – das Update-Skript bricht dann nach seiner Wartezeit ohne Änderung ab.
+        /// öffnen – das Update-Skript bricht dann nach seiner Wartezeit ohne Änderung ab. Das ist nur verschoben, nicht
+        /// gescheitert: Das automatische Update versucht es später erneut.
         /// </summary>
         private void ExitWhenIdle()
         {
@@ -824,8 +856,9 @@ namespace DockPilot
                 wait.Stop();
                 wait.Dispose();
                 if (Work.Running == 0) { ExitApp(); return; }
-                Work.Open();
-                Log.Write("Update", "Nicht beendet – Dock Pilot war noch beschäftigt. Das Update wird nicht installiert.");
+                Updater.ExitPostponed();
+                RetryAutoUpdate();
+                Log.Write("Update", "Nicht beendet – Dock Pilot war noch beschäftigt. Das Update wird jetzt nicht installiert.");
             };
             wait.Start();
         }

@@ -1165,22 +1165,9 @@ namespace DockPilot
         }
 
         /// <summary>
-        /// Über die Windows-Oberfläche starten. Rückgabe: Fehlermeldung oder null. Antwortet sie nicht rechtzeitig, kann sich das
-        /// Ziel noch öffnen: Das ist kein Fehlschlag, sondern bekommt einen eigenen Hinweis (sonst droht ein doppelter Start).
+        /// Startet ein Ziel. Rückgabe: Fehlermeldung oder null. Läuft Dock Pilot als Administrator, startet die Windows-Oberfläche
+        /// (ShellOpen): Dann kehrt der Aufruf sofort zurück, und ein Fehler wird später dort gemeldet.
         /// </summary>
-        private static string AsDesktop(string file, string args, string dir, int show, string target)
-        {
-            Updater.DesktopStart result = Updater.StartAsDesktop(file, args, dir, show);
-            if (result == Updater.DesktopStart.Started) return null;
-            if (result == Updater.DesktopStart.Unclear)
-            {
-                Warn(L.F("Windows hat noch nicht geantwortet. Das Ziel öffnet sich vielleicht noch. Bitte kurz warten, bevor Sie es erneut versuchen.\n\n{0}", target));
-                return null;
-            }
-            return L.F("Dock Pilot läuft als Administrator und konnte das Ziel nicht mit normalen Rechten öffnen. Bitte Dock Pilot normal starten.\n\n{0}", target);
-        }
-
-        /// <summary>Startet ein Ziel. Rückgabe: Fehlermeldung oder null.</summary>
         public static string Start(string command, string arguments, string workingDirectory, int showCmd, bool asAdmin)
         {
             string cmd = IconLoader.Expand(command);
@@ -1195,18 +1182,20 @@ namespace DockPilot
                 psi.UseShellExecute = true;
                 string dir = IconLoader.Expand(workingDirectory);
                 bool normal = !asAdmin && MustDropRights;
-                if (normal && IsMissing(cmd)) return L.F("Das Ziel wurde nicht gefunden:\n{0}", cmd);
+                // Netzwerkpfade und Umleitungen als Administrator nicht selbst abfragen (ab 1.114): ungeprüft an Windows übergeben
+                bool foreignTarget = normal && Backup.IsNetwork(cmd);
+                if (normal && !foreignTarget && IsMissing(cmd)) return L.F("Das Ziel wurde nicht gefunden:\n{0}", cmd);
                 if (dir.Length == 0)
                 {
                     try
                     {
-                        if (Path.IsPathRooted(cmd) && File.Exists(cmd)) dir = Path.GetDirectoryName(cmd);
+                        if (Path.IsPathRooted(cmd) && (foreignTarget || File.Exists(cmd))) dir = Path.GetDirectoryName(cmd) ?? "";
                     }
                     catch { }
                 }
-                if (dir.Length > 0 && Directory.Exists(dir)) psi.WorkingDirectory = dir;
+                if (dir.Length > 0 && (normal && Backup.IsNetwork(dir) || Directory.Exists(dir))) psi.WorkingDirectory = dir;
                 psi.WindowStyle = showCmd == 1 ? ProcessWindowStyle.Minimized : showCmd == 2 ? ProcessWindowStyle.Maximized : ProcessWindowStyle.Normal;
-                if (normal) return StartNormal(psi, cmd, dir);
+                if (normal) { StartNormal(psi, cmd, dir); return null; }
                 if (asAdmin) psi.Verb = "runas";
                 Process.Start(psi);
                 return null;
@@ -1233,7 +1222,16 @@ namespace DockPilot
             get { return Autostart.IsElevated && !Updater.AlwaysElevated; }
         }
 
-        private static string StartNormal(ProcessStartInfo psi, string cmd, string dir)
+        /// <summary>
+        /// Pfad, den Dock Pilot als Administrator nicht selbst abfragen darf: Netzwerk oder Umleitung (Backup.IsNetwork). Schon
+        /// die Abfrage würde den anderen Rechner mit Administratorrechten ansprechen und könnte das Dock anhalten.
+        /// </summary>
+        internal static bool LeaveToWindows(string path)
+        {
+            return MustDropRights && Backup.IsNetwork(path);
+        }
+
+        private static void StartNormal(ProcessStartInfo psi, string cmd, string dir)
         {
             string file = psi.FileName, args = psi.Arguments;
             if (file.EndsWith(".cpl", StringComparison.OrdinalIgnoreCase))
@@ -1242,16 +1240,18 @@ namespace DockPilot
                 args = "\"" + file + "\"" + (args.Length > 0 ? "," + args : "");
                 file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "control.exe");
             }
-            // Arbeitsordner auf einem Netzlaufwerk, das nur die Windows-Oberfläche sieht: trotzdem mitgeben
+            // Ein Arbeitsordner im Netzwerk steht hier schon ungeprüft in WorkingDirectory (Start). Bleibt ein örtliches Laufwerk
+            // ohne Inhalt (z. B. DVD), das prüft die Windows-Oberfläche
             string work = psi.WorkingDirectory;
             if (string.IsNullOrEmpty(work) && dir.Length > 2 && dir[1] == ':' && !Directory.Exists(Path.GetPathRoot(dir))) work = dir;
             int show = psi.WindowStyle == ProcessWindowStyle.Minimized ? 2 : psi.WindowStyle == ProcessWindowStyle.Maximized ? 3 : 1;
             // kein Ersatzweg über explorer.exe: selbst gestartet liefe er womöglich mit Administratorrechten
-            return AsDesktop(file, args, work, show, cmd);
+            ShellOpen.AsNormalUser(file, args, work, show, cmd);
         }
 
         /// <summary>Fehlt die Datei oder der Ordner sicher? Netzwerkpfade und Laufwerke, die Dock Pilot als Administrator nicht sieht
-        /// (verbundene Netzlaufwerke), gelten nicht als fehlend – das prüft dann die Windows-Oberfläche.</summary>
+        /// (verbundene Netzlaufwerke), gelten nicht als fehlend – das prüft dann die Windows-Oberfläche. Netzwerkpfade und
+        /// Umleitungen kommen gar nicht erst hierher (Start).</summary>
         private static bool IsMissing(string path)
         {
             try
@@ -1270,7 +1270,7 @@ namespace DockPilot
             {
                 if (MustDropRights)
                 {
-                    Warn(AsDesktop(path, "", "", 1, path)); // nie ersatzweise selbst starten
+                    ShellOpen.AsNormalUser(path, "", "", 1, path); // nie ersatzweise selbst starten
                     return;
                 }
                 try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); }
@@ -1289,10 +1289,16 @@ namespace DockPilot
             string p = IconLoader.Expand(path);
             try
             {
+                if (LeaveToWindows(p))
+                {
+                    // nicht abfragen, ob es eine Datei oder ein Ordner ist: im übergeordneten Ordner markieren
+                    ShellOpen.AsNormalUser(Explorer, "/select,\"" + p + "\"", "", 1, p);
+                    return;
+                }
                 string args = File.Exists(p) ? "/select,\"" + p + "\"" : Directory.Exists(p) ? "\"" + p + "\"" : null;
                 if (args == null) return;
                 if (!MustDropRights) Process.Start(Explorer, args);
-                else Warn(AsDesktop(Explorer, args, "", 1, p));
+                else ShellOpen.AsNormalUser(Explorer, args, "", 1, p);
             }
             catch { }
         }
