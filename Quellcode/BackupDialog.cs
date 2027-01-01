@@ -20,7 +20,7 @@ namespace DockPilot
     {
         private readonly float _sc;
         private readonly Palette _p;
-        private readonly ToggleSwitch _admin, _hotkeys, _network;
+        private readonly ToggleSwitch _admin, _hotkeys, _network, _links;
         private readonly List<Row> _rows = new List<Row>();
         private readonly Font _small, _badge;
 
@@ -63,8 +63,26 @@ namespace DockPilot
                     if (it.Kind == ItemKind.Programm && it.RunAsAdmin) r.Admin = L.T("Als Administrator");
                     if (it.HotkeyKey > 0) r.Hotkey = ComboHotkeyBox.Describe(it.HotkeyModifiers, it.HotkeyKey);
                     if (Backup.UsesNetwork(it, true)) r.Network = L.T("Netzwerk");
+                    else if (LinkCheck.IsWeb(it.Command)) r.Network = L.T("Internet"); // nur Hinweis, der Schalter gilt dafür nicht
                     _rows.Add(r);
                 }
+
+            // Verknüpfungen in Ordnermenüs: was darin steht, startet später genauso – deshalb einzeln zeigen
+            int linkNets = 0, linkAdmins = 0;
+            foreach (BackupLink link in content.Links)
+            {
+                Row r = new Row();
+                r.Title = Path.GetFileNameWithoutExtension(link.Name.Replace('\\', Path.DirectorySeparatorChar));
+                r.Detail = L.F("Verknüpfung: {0}", link.Check.Target.Length > 0 ? link.Check.Target : link.Name);
+                if (link.Check.Admin) { r.Admin = L.T("Als Administrator"); linkAdmins++; }
+                if (link.Check.Risk != LinkRisk.None)
+                {
+                    r.Network = link.Check.Risk == LinkRisk.Network ? L.T("Netzwerk") : L.T("Nicht prüfbar");
+                    linkNets++;
+                }
+                else if (link.Check.Web) r.Network = L.T("Internet");
+                _rows.Add(r);
+            }
 
             int w = S(600), x = S(24), inner = w - 2 * x, y = S(20);
             Label head = MakeLabel(L.T("Die Sicherung ersetzt alle Einträge und Einstellungen von Dock Pilot. Bitte prüfen Sie die Einträge:"), Font, _p.Text);
@@ -98,21 +116,26 @@ namespace DockPilot
 
             // Schalter: „Als Administrator“ und Tastenkürzel nur auf ausdrücklichen Wunsch übernehmen
             int admins = content.AdminCount, keys = content.HotkeyCount, nets = content.NetworkCount;
-            _admin = AddToggle(L.F("„Als Administrator“ übernehmen ({0})", L.Items(admins)), x, inner, ref y, admins > 0);
+            _admin = AddToggle(L.F("„Als Administrator“ übernehmen ({0})", L.Items(admins + linkAdmins)), x, inner, ref y, admins + linkAdmins > 0);
             bool dockKey = content.DockHotkeyKey > 0;
             string keyText = "";
             if (keys > 0) keyText += L.Items(keys) + (dockKey ? ", " : "");
             if (dockKey) keyText += L.F("Dock: {0}", ComboHotkeyBox.Describe(content.DockHotkeyModifiers, content.DockHotkeyKey));
             _hotkeys = AddToggle(L.F("Tastenkürzel übernehmen ({0})", keyText), x, inner, ref y, keys > 0 || dockKey);
-            _network = AddToggle(L.F("Einträge mit Netzwerkpfaden übernehmen ({0})", L.Items(nets)), x, inner, ref y, nets > 0);
-            if (admins > 0 || keys > 0 || dockKey || nets > 0 || content.SkippedIcons > 0)
+            _network = AddToggle(linkNets == 0 ? L.F("Einträge mit Netzwerkfreigaben übernehmen ({0})", L.Items(nets))
+                : L.F("Mit Netzwerkfreigabe oder nicht prüfbar übernehmen ({0})", L.Items(nets + linkNets)), x, inner, ref y, nets + linkNets > 0);
+            int links = content.Links.Count;
+            _links = AddToggle(L.F("Verknüpfungen der Ordnermenüs übernehmen ({0})", links), x, inner, ref y, links > 0);
+            if (admins + linkAdmins > 0 || keys > 0 || dockKey || nets > 0 || links > 0 || content.SkippedIcons > 0)
             {
                 // nur nennen, was in dieser Sicherung tatsächlich vorkommt
                 List<string> off = new List<string>();
-                if (admins > 0) off.Add(L.T("Einträge mit „Als Administrator“ kommen ohne Administratorrechte"));
+                if (admins + linkAdmins > 0) off.Add(L.T("Einträge mit „Als Administrator“ kommen ohne Administratorrechte"));
                 if (keys > 0) off.Add(L.T("Einträge mit Tastenkürzel kommen ohne Kürzel"));
                 if (dockKey) off.Add(L.T("das Tastenkürzel des Docks bleibt wie auf diesem PC"));
                 if (nets > 0) off.Add(L.T("Einträge mit Netzwerkpfaden fehlen ganz (ein Symbol von einem Netzwerkpfad wird nur entfernt)"));
+                if (linkNets > 0) off.Add(L.T("Verknüpfungen mit Netzwerkpfad oder nicht prüfbarem Inhalt fehlen"));
+                if (links > 0) off.Add(L.T("die Verknüpfungen in den Ordnermenüs fehlen, wenn es sie auf diesem PC noch nicht gibt"));
                 string hint = off.Count > 0
                     ? L.F("Ausgeschaltet: {0}. Einschalten nur bei Sicherungen, denen Sie vertrauen.", string.Join("; ", off.ToArray()))
                     : "";
@@ -258,7 +281,7 @@ namespace DockPilot
         private static extern int SetWindowTheme(IntPtr hwnd, string appName, string idList);
 
         /// <summary>Vorschau zeigen. Rückgabe true = wiederherstellen, mit den gewählten Schaltern.</summary>
-        public static bool Ask(IWin32Window owner, string file, BackupContent content, out bool withAdmin, out bool withHotkeys, out bool withNetwork)
+        public static bool Ask(IWin32Window owner, string file, BackupContent content, out bool withAdmin, out bool withHotkeys, out bool withNetwork, out bool withLinks)
         {
             using (BackupDialog d = new BackupDialog(file, content))
             {
@@ -266,6 +289,7 @@ namespace DockPilot
                 withAdmin = ok && d._admin.Checked;
                 withHotkeys = ok && d._hotkeys.Checked;
                 withNetwork = ok && d._network.Checked;
+                withLinks = ok && d._links.Checked;
                 return ok;
             }
         }

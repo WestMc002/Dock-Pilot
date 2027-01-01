@@ -47,11 +47,12 @@ namespace DockPilot
                 foreach (DockItem it in items) w._slots.Add(new Slot { Item = it });
                 w.ApplyMetrics(desk, desk, scale);
                 w.BuildMica(desktop);
-                int size = (int)Math.Max(48, Math.Min(256, Math.Ceiling(w._zoomPx)));
+                int size = w.LoadSize();
                 foreach (Slot sl in w._slots)
                 {
                     if (sl.Item.IsSeparator) continue;
                     sl.Master = IconLoader.Load(sl.Item, size);
+                sl.Look = null;
                     w.Rescale(sl);
                 }
                 if (running != null)
@@ -139,13 +140,14 @@ namespace DockPilot
 
         private void PreviewIcons()
         {
-            int size = (int)Math.Max(48, Math.Min(256, Math.Ceiling(_zoomPx)));
+            int size = LoadSize();
             foreach (Slot sl in _slots)
             {
                 if (sl.Item.IsSeparator) continue;
                 if (sl.Master != null && Math.Max(sl.Master.Width, sl.Master.Height) >= Math.Min(256f, _zoomPx) - 0.5f) continue;
                 Bitmap old = sl.Master;
                 sl.Master = IconLoader.Load(sl.Item, size);
+                sl.Look = null;
                 if (old != null) old.Dispose();
                 Rescale(sl);
             }
@@ -158,7 +160,7 @@ namespace DockPilot
             PreviewAdjust(_s);
             ApplyMetrics(_previewDesk, _previewDesk, _sc);
             PreviewIcons();
-            foreach (Slot sl in _slots) if (sl.Base == null || sl.Base.Width != Math.Max(1, (int)_basePx)) Rescale(sl);
+            foreach (Slot sl in _slots) if (sl.Base == null || sl.Base.Width - 2 * sl.PadBase != Math.Max(1, (int)_basePx)) Rescale(sl);
             _hopIndex = -1;
         }
 

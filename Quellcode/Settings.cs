@@ -103,6 +103,7 @@ namespace DockPilot
         public int LabelShadow = 10;              // Schattenstärke (Deckkraft) 0 – 10 (× 10 %)
         public int LabelShadowSize = 3;           // Schattengröße: wie weit der Schatten um die Schrift reicht (1 – 8 px)
         public int ZoomMode = 0;                  // Größen-Effekt: 0 = automatisch, 1 = Blase, 2 = Lupe (fest), 3 = anheben, 4 = aus, 5 = weiche Blase, 10 = pulsieren (6 – 9 und 11 – 15 waren früher die Hervorhebungen, siehe Highlight)
+        public bool UniformIcons = false;         // Symbole auf die gleiche sichtbare Größe bringen (IconLook)
         public bool Reflection = false;           // Spiegelung unter den Symbolen (wie RocketDock)
         public bool KeepWidth = true;             // Blase: Leiste bleibt gleich breit (die übrigen Symbole rücken zusammen)
         public int KeepMode = 0;                  // Platz schaffen: 0 = übrige Symbole schrumpfen, 1 = überlappen (bleiben gleich groß)
@@ -139,6 +140,7 @@ namespace DockPilot
         // Updater.AutoAllowed). Nur lokal: nicht in der Sicherung, zählt nicht als ungespeicherte Änderung.
         public string UpdateDeclined = "";
         public bool KeepOldTask = false;          // alte Aufgabe „Dock Pilot“ (Autostart mit Administratorrechten) behalten, nicht mehr fragen
+        public bool KeepFolders = false;          // Ordnermenüs unter „Programme“ lassen, beim Start nicht mehr fragen (LinkFolders)
         public string LastUpdateCheck = "";       // Zeitpunkt der letzten erfolgreichen Prüfung (UTC, ISO 8601)
         public bool NavPinned = true;             // Einstellungsfenster: Navigation angepinnt (wird sofort gespeichert)
         public int MenuFontSize = 95;             // Ordnermenüs: Schriftgröße in Zehntel-Punkt (95 = 9,5 pt wie alle Menüs)
@@ -161,7 +163,7 @@ namespace DockPilot
         public void CopyFrom(Settings o)
         {
             Monitor = o.Monitor; Edge = o.Edge; EdgeDistance = o.EdgeDistance; CenterPercent = o.CenterPercent;
-            IconSize = o.IconSize; ZoomSize = o.ZoomSize; ZoomWidth = o.ZoomWidth; ZoomMode = o.ZoomMode; Highlight = o.Highlight; EffectStrength = o.EffectStrength; Spacing = o.Spacing; Reflection = o.Reflection; KeepWidth = o.KeepWidth;
+            IconSize = o.IconSize; ZoomSize = o.ZoomSize; ZoomWidth = o.ZoomWidth; ZoomMode = o.ZoomMode; Highlight = o.Highlight; EffectStrength = o.EffectStrength; Spacing = o.Spacing; Reflection = o.Reflection; UniformIcons = o.UniformIcons; KeepWidth = o.KeepWidth;
             KeepMode = o.KeepMode; MinShrink = o.MinShrink; Reserve = o.Reserve; EdgeGrow = o.EdgeGrow;
             ShelfVisible = o.ShelfVisible; ShelfOpacity = o.ShelfOpacity; ShelfRadius = o.ShelfRadius;
             LabelSize = o.LabelSize; LabelBold = o.LabelBold; LabelFont = o.LabelFont; LabelColorMode = o.LabelColorMode; LabelCustomColor = o.LabelCustomColor; LabelShadow = o.LabelShadow; LabelShadowSize = o.LabelShadowSize;
@@ -170,7 +172,7 @@ namespace DockPilot
             HideOnFullscreen = o.HideOnFullscreen; Locked = o.Locked; Animate = o.Animate; Language = o.Language;
             AnimSpeed = o.AnimSpeed; AlwaysOnTop = o.AlwaysOnTop; RaiseOnHover = o.RaiseOnHover;
             HotkeyModifiers = o.HotkeyModifiers; HotkeyKey = o.HotkeyKey;
-            FirstRun = o.FirstRun; UpdateCheck = o.UpdateCheck; AutoInstall = o.AutoInstall; UpdateDeclined = o.UpdateDeclined ?? ""; KeepOldTask = o.KeepOldTask; LastUpdateCheck = o.LastUpdateCheck; NavPinned = o.NavPinned;
+            FirstRun = o.FirstRun; UpdateCheck = o.UpdateCheck; AutoInstall = o.AutoInstall; UpdateDeclined = o.UpdateDeclined ?? ""; KeepOldTask = o.KeepOldTask; KeepFolders = o.KeepFolders; LastUpdateCheck = o.LastUpdateCheck; NavPinned = o.NavPinned;
             MenuFontSize = o.MenuFontSize; MenuIconSize = o.MenuIconSize; MenuRowSpacing = o.MenuRowSpacing; MenuMaxWidth = o.MenuMaxWidth;
             MenuMaxItems = o.MenuMaxItems; MenuExtensions = o.MenuExtensions; MenuHidden = o.MenuHidden; MenuOpenEntry = o.MenuOpenEntry; MenuSubDelay = o.MenuSubDelay;
             for (int i = 0; i < ExtraDocks; i++) Extra[i] = o.Extra[i].Clone();
@@ -235,6 +237,12 @@ namespace DockPilot
             get { return Path.Combine(DataDirectory, "Symbole"); }
         }
 
+        /// <summary>Ordner der Ordnermenüs, die aus „Programme“ übernommen wurden (siehe LinkFolders).</summary>
+        public static string LinkDirectory
+        {
+            get { return Path.Combine(DataDirectory, "Verknüpfungen"); }
+        }
+
         public static Settings Load()
         {
             try { return LoadFrom(DataPath); }
@@ -290,6 +298,7 @@ namespace DockPilot
             s.ShowRunning = Ini.GetBool(v, "LaufendeMarkieren", s.ShowRunning);
             s.ShowUnpinned = Ini.GetBool(v, "LaufendeOhneEintrag", s.ShowUnpinned);
             s.Reflection = Ini.GetBool(v, "Spiegelung", s.Reflection);
+            s.UniformIcons = Ini.GetBool(v, "EinheitlicheGroesse", s.UniformIcons);
             s.Preview = Ini.GetBool(v, "Fenstervorschau", s.Preview);
             s.KeepWidth = Ini.GetBool(v, "LeisteGleichBreit", s.KeepWidth);
             s.KeepMode = Ini.GetInt(v, "PlatzSchaffen", s.KeepMode, 0, 1);
@@ -330,6 +339,7 @@ namespace DockPilot
             s.MenuOpenEntry = Ini.GetBool(v, "OrdnermenueOrdnerOeffnen", s.MenuOpenEntry);
             s.MenuSubDelay = Ini.GetInt(v, "OrdnermenueUntermenueNach", s.MenuSubDelay, 0, 2000);
             s.KeepOldTask = Ini.GetBool(v, "AlteAufgabeBehalten", s.KeepOldTask);
+            s.KeepFolders = Ini.GetBool(v, "OrdnerInProgrammeLassen", s.KeepFolders);
             s.NavPinned = Ini.GetBool(v, "NavigationAngepinnt", s.NavPinned);
             s.Profile = CleanProfile(Ini.Get(v, "Profil", ""));
             for (int i = 0; i < ExtraDocks; i++)
@@ -436,6 +446,7 @@ namespace DockPilot
             sb.AppendLine("LaufendeMarkieren=" + B(ShowRunning));
             sb.AppendLine("LaufendeOhneEintrag=" + B(ShowUnpinned));
             sb.AppendLine("Spiegelung=" + B(Reflection));
+            sb.AppendLine("EinheitlicheGroesse=" + B(UniformIcons));
             sb.AppendLine("Fenstervorschau=" + B(Preview));
             sb.AppendLine("LeisteGleichBreit=" + B(KeepWidth));
             sb.AppendLine("; 0 schrumpfen, 1 überlappen");
@@ -470,6 +481,8 @@ namespace DockPilot
             sb.AppendLine(DeclinedKey + (UpdateDeclined ?? "").Replace("\r", "").Replace("\n", ""));
             sb.AppendLine("; Alte Aufgabe \"Dock Pilot\" (Autostart mit Administratorrechten) behalten und nicht mehr nachfragen (1 = ja)");
             sb.AppendLine("AlteAufgabeBehalten=" + B(KeepOldTask));
+            sb.AppendLine("; Ordner der Ordnermenues unter \"Programme\" lassen und beim Start nicht mehr nachfragen (1 = ja)");
+            sb.AppendLine("OrdnerInProgrammeLassen=" + B(KeepFolders));
             sb.AppendLine("LetzteUpdatePruefung=" + LastUpdateCheck);
             sb.AppendLine("NavigationAngepinnt=" + B(NavPinned));
             sb.AppendLine("; aktives Profil (Einträge aller Docks), leer = Standard");
@@ -530,6 +543,8 @@ namespace DockPilot
         public bool OpenOnHover = false;  // nur Ordnermenü: schon beim Überfahren im Dock öffnen (statt per Klick)
         public int HotkeyModifiers = 0;   // eigenes Tastenkürzel: startet den Eintrag bzw. holt sein Fenster nach vorne (wie ein Klick)
         public int HotkeyKey = 0;         // 0 = keins
+        public int IconScale = 100;       // Feineinstellung der Symbolgröße in Prozent (70 – 130)
+        public int PreviewScale = 0;      // noch nicht gespeicherte Feineinstellung aus dem Einstellungsfenster, 0 = keine
         public bool Temp = false;         // laufendes Programm ohne eigenen Eintrag: nur vorübergehend im Dock, wird nicht gespeichert
 
         public DockItem Clone()
@@ -561,7 +576,13 @@ namespace DockPilot
         /// <summary>Datei mit den Einträgen eines Docks im aktiven Profil: Dock.ini, Dock2.ini, Dock3.ini.</summary>
         public static string FileFor(int dock)
         {
-            return Path.Combine(DirectoryOf(Profile), dock <= 1 ? "Dock.ini" : "Dock" + dock + ".ini");
+            return FileFor(Profile, dock);
+        }
+
+        /// <summary>Datei mit den Einträgen eines Docks in einem bestimmten Profil.</summary>
+        public static string FileFor(string profile, int dock)
+        {
+            return Path.Combine(DirectoryOf(profile), dock <= 1 ? "Dock.ini" : "Dock" + dock + ".ini");
         }
 
         /// <summary>Namen der vorhandenen Profile (ohne das Standardprofil), sortiert.</summary>
@@ -629,6 +650,7 @@ namespace DockPilot
                 it.Arguments = Ini.Get(v, "Parameter", "");
                 it.WorkingDirectory = Ini.Get(v, "AusfuehrenIn", "");
                 it.Icon = Ini.Get(v, "Symbol", "");
+                it.IconScale = Ini.GetInt(v, "Symbolskala", 100, IconLook.MinScale, IconLook.MaxScale);
                 it.ShowCmd = Ini.GetInt(v, "Fenster", 0, 0, 2);
                 it.RunAsAdmin = Ini.GetBool(v, "AlsAdministrator", false);
                 it.Folder = Ini.Get(v, "Ordner", "");
@@ -696,6 +718,7 @@ namespace DockPilot
                     sb.AppendLine("AlsAdministrator=" + (it.RunAsAdmin ? "1" : "0"));
                 }
                 sb.AppendLine("Symbol=" + Ini.Clean(it.Icon));
+                if (it.IconScale != 100) sb.AppendLine("Symbolskala=" + it.IconScale);
                 if (it.HotkeyKey > 0)
                 {
                     sb.AppendLine("KuerzelZusatz=" + it.HotkeyModifiers);

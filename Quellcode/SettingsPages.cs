@@ -240,6 +240,7 @@ namespace DockPilot
         {
             PageHost page = NewPage(contentX, top, colW, pageH);
             Card icons = AddCard(page, L.T("Symbole"), 10);
+            _iconPage = page;
             _iconSize = MakeStepper(16, 128, "px");
             AddRow(icons, L.T("Symbolgröße"), L.T("Größe der Symbole ohne Zoom"), _iconSize, Row(0));
             _spacing = MakeStepper(0, 30, "px");
@@ -276,7 +277,129 @@ namespace DockPilot
                 try { SafeFile.CreateFolder(Settings.IconDirectory); } catch { }
                 Shell.Open(Settings.IconDirectory, "", "");
             };
+
+            Card same = AddCard(page, L.T("Einheitliche Größe"), 3);
+            _uniform = MakeToggle();
+            Label unLabel = AddRow(same, L.T("Symbole angleichen"), L.T("Alle Symbole gleich groß zeichnen, Rand nicht mitzählen"), _uniform, Row(0));
+            _tip.SetToolTip(unLabel, L.T("Viele Symbole haben einen durchsichtigen Rand und wirken dadurch kleiner als andere.\nDock Pilot misst den sichtbaren Teil und zeichnet alle Symbole gleich groß. Die Bilder selbst bleiben unverändert.\nIst das Ergebnis unsicher, hat das Symbol im Dock einen orangen Punkt, solange diese Seite offen ist."));
+            _iconPick = MakeChoice(S(240));
+            AddRow(same, L.T("Feineinstellung"), "", _iconPick, Row(1));
+            _iconPickInfo = (Label)same.Controls[same.Controls.Count - 1];
+            _iconPick.SelectionChanged += delegate { if (!_iconLoading) ShowIconScale(); };
+            _iconScale = MakeStepper(IconLook.MinScale, IconLook.MaxScale, "%");
+            _iconScale.Step = 5;
+            _iconScale.Value = 100;
+            AddRow(same, L.T("Größe dieses Symbols"), "", _iconScale, Row(2));
+            _iconScaleInfo = (Label)same.Controls[same.Controls.Count - 1];
+            _iconScale.ValueChanged += delegate
+            {
+                IconEntry e = CurrentIcon();
+                if (_iconLoading || e == null) return;
+                e.Item.PreviewScale = _iconScale.Value;
+                if (IconScaled != null) IconScaled(e.Item);
+                RefreshIcons();
+            };
+            _iconPick.Enabled = _iconScale.Enabled = false; // bis die Einträge bekannt sind (RefreshIcons)
             return page;
+        }
+
+        // ------------------------------------------------------------------ Feineinstellung einzelner Symbole
+
+        private PageHost _iconPage;
+        private ToggleSwitch _uniform;
+        private ChoiceBox _iconPick;
+        private Stepper _iconScale;
+        private Label _iconPickInfo, _iconScaleInfo;
+        private List<IconEntry> _iconList = new List<IconEntry>();
+        private string _iconState; // Stand, mit dem die Auswahl zuletzt gefüllt wurde
+        private bool _iconLoading;
+
+        private static int ScaleOf(DockItem it)
+        {
+            return it.PreviewScale > 0 ? it.PreviewScale : it.IconScale;
+        }
+
+        private IconEntry CurrentIcon()
+        {
+            int i = _iconPick.SelectedIndex;
+            return i >= 0 && i < _iconList.Count ? _iconList[i] : null;
+        }
+
+        /// <summary>Gibt es noch nicht gespeicherte Feineinstellungen?</summary>
+        private bool IconsChanged()
+        {
+            if (Icons == null) return false;
+            foreach (IconEntry e in Icons()) if (e.Item.PreviewScale > 0 && e.Item.PreviewScale != e.Item.IconScale) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Auswahl der Symbole auf dem Stand der Docks halten (Symbole laden im Hintergrund, Einträge können sich ändern) und die
+        /// Markierungen im Dock zeigen, solange die Seite offen ist. Unsichere Symbole stehen oben.
+        /// </summary>
+        private void RefreshIcons()
+        {
+            if (Icons == null || _iconPage == null) return;
+            bool open = _iconPage.Visible && WindowState != FormWindowState.Minimized;
+            if (!open)
+            {
+                if (MarkIcons != null) MarkIcons(false, null);
+                return;
+            }
+            List<IconEntry> all = Icons();
+            List<IconEntry> list = all.FindAll(delegate (IconEntry e) { return e.Doubt != IconDoubt.None; });
+            list.AddRange(all.FindAll(delegate (IconEntry e) { return e.Doubt == IconDoubt.None; }));
+            bool several = all.Exists(delegate (IconEntry e) { return e.Dock > 1; });
+            int check = 0;
+            string[] names = new string[list.Count];
+            for (int i = 0; i < list.Count; i++)
+            {
+                DockItem it = list[i].Item;
+                bool doubt = list[i].Doubt != IconDoubt.None && ScaleOf(it) == 100;
+                if (doubt) check++;
+                names[i] = (several ? "Dock " + list[i].Dock + " · " : "") + (it.Title.Length > 0 ? it.Title : L.T("(ohne Name)")) +
+                           (doubt ? L.T(" – bitte prüfen") : ScaleOf(it) != 100 ? " – " + ScaleOf(it) + " %" : "");
+            }
+            string state = string.Join("\n", names);
+            IconEntry current = CurrentIcon();
+            bool same = state == _iconState && list.Count == _iconList.Count;
+            for (int i = 0; same && i < list.Count; i++) same = list[i].Item == _iconList[i].Item && list[i].Doubt == _iconList[i].Doubt;
+            if (!same)
+            {
+                _iconState = state;
+                int select = current == null ? -1 : list.FindIndex(delegate (IconEntry e) { return e.Item == current.Item; });
+                _iconLoading = true;
+                _iconList = list;
+                _iconPick.Choices = names;
+                _iconPick.SelectedIndex = list.Count == 0 ? -1 : Math.Max(0, select);
+                _iconPick.Enabled = _iconScale.Enabled = list.Count > 0;
+                _iconLoading = false;
+                SetInfo(_iconPickInfo, check == 0 ? L.T("Einzelnes Symbol größer oder kleiner")
+                    : check == 1 ? L.T("1 Symbol bitte prüfen (orange markiert)")
+                    : L.F("{0} Symbole bitte prüfen (orange markiert)", check));
+                ShowIconScale();
+            }
+            IconEntry now = CurrentIcon();
+            if (MarkIcons != null) MarkIcons(true, now == null ? null : now.Item);
+        }
+
+        private void ShowIconScale()
+        {
+            IconEntry e = CurrentIcon();
+            if (e == null) return;
+            _iconLoading = true;
+            _iconScale.Value = ScaleOf(e.Item);
+            _iconLoading = false;
+            string reason = ScaleOf(e.Item) == 100 ? IconLook.Reason(e.Doubt) : null;
+            SetInfo(_iconScaleInfo, reason ?? (ScaleOf(e.Item) != 100 ? L.T("Von Hand angepasst, 100 % = automatisch") : L.T("100 % = ohne Anpassung von Hand")));
+            if (MarkIcons != null && _iconPage.Visible) MarkIcons(true, e.Item);
+        }
+
+        private void SetInfo(Label label, string text)
+        {
+            if (label.Text == text) return;
+            label.Text = text;
+            _tip.SetToolTip(label, text);
         }
 
         /// <summary>Seite: Zoom</summary>

@@ -130,6 +130,23 @@ Symbole (werden in den Datenordner kopiert), Größen, Position, automatisches
 Ausblenden und das Tastenkürzel. Danach RocketDock beenden und aus dem
 Autostart nehmen.
 
+Ordner der Ordnermenüs übernehmen
+---------------------------------
+Zeigen Ordnermenüs auf Ordner unter "Programme" im Ordner von RocketDock oder
+Dock Pilot, bietet Dock Pilot beim Start und nach der Übernahme aus RocketDock
+an, sie in den Datenordner (Unterordner "Verknüpfungen") zu kopieren: Dort
+lassen sich Verknüpfungen ohne Administratorrechte ablegen. Die Einträge aller
+Docks und Profile werden umgestellt. Auch die Verknüpfungen selbst prüft Dock
+Pilot: Liegt ihr Symbol noch bei RocketDock, kommt das Bild in den Ordner
+"Symbole", und die Verknüpfung zeigt dorthin. Vorhandene Bilder werden nicht
+überschrieben; gleiche Bilder werden mitbenutzt. Verknüpfungen, die den alten
+Ordner weiter brauchen (z. B. ein Programm darin), nennt Dock Pilot am Ende.
+Die alten Ordner bleiben unverändert; löschen Sie sie selbst, wenn RocketDock
+sie nicht mehr braucht. "Später" fragt
+beim nächsten Start wieder, "Nicht mehr fragen" erst wieder nach einer neuen
+Übernahme aus RocketDock. Andere Ordner unter "Programme" bleiben unberührt.
+Läuft Dock Pilot als Administrator, fragt es nicht.
+
 Einstellungen
 -------------
 Klick auf das Tray-Symbol oder Rechtsklick ins Dock > Einstellungen. Änderungen
@@ -170,6 +187,15 @@ immer in der Ausgangsgröße.
 - Symbole: Größe, Abstand zwischen den Symbolen, laufende Programme
   markieren, laufende ohne Eintrag anzeigen, Fenstervorschau, Spiegelung; Leiste anzeigen (aus = nur Symbole), Deckkraft und
   Eckenradius der Leiste; Ordner mit den eigenen Symbolen öffnen
+  Einheitliche Größe: "Symbole angleichen" (Standard aus) zeichnet alle Symbole
+  gleich groß. Durchsichtiger Rand, Schatten und Spiegelungen zählen nicht mit,
+  volle Quadrate werden etwas kleiner. Die Bilder selbst bleiben unverändert.
+  Ist das Ergebnis unsicher (weißer Hintergrund, sehr viel Rand, sehr schmal,
+  fast durchsichtig), hat das Symbol im Dock einen orangen Punkt, solange die
+  Seite offen ist, und steht in der Auswahl "Feineinstellung" oben. Mit "Größe
+  dieses Symbols" (70 bis 130 %) lässt sich jedes Symbol einzeln anpassen, auch
+  ohne "Symbole angleichen"; im Dock ist es dabei eingerahmt. Der Punkt
+  verschwindet, sobald das Symbol von Hand angepasst ist.
 - Zoom: Zoom-Effekt, also wie die Symbole unter der Maus größer werden
   (automatisch, Blase, weiche Blase, Lupe, anheben, pulsieren, aus), Größe
   unter der Maus, wie viele Nachbarn
@@ -225,7 +251,15 @@ immer in der Ausgangsgröße.
   Netzwerkpfad (\\Server\..., ein verbundenes Netzlaufwerk wie Z: oder ein
   Ordner mit Umleitung, z. B. eine symbolische Verknüpfung) sind
   hervorgehoben; all das wird nur übernommen, wenn Sie es dort einschalten
-  (Standard: aus, Einträge mit Netzwerkpfaden fehlen dann). Die
+  (Standard: aus, Einträge mit Netzwerkpfaden fehlen dann). Die Sicherung
+  enthält auch die Verknüpfungen (.lnk, .url) aus dem Ordner "Verknüpfungen"
+  im Datenordner; sie kommen ebenfalls nur auf Wunsch zurück. Dock Pilot
+  liest vorher Ziel, Arbeitsordner, Parameter und Symbol jeder Verknüpfung:
+  Solche mit Netzwerkpfad oder nicht eindeutig prüfbarem Inhalt (z. B. Apps
+  aus dem Store) sind in der Liste markiert und fehlen ohne den Schalter für
+  Netzwerkfreigaben; "Als Administrator" gilt auch hier nur mit Zustimmung.
+  Internetadressen zählen nicht als Netzwerkfreigabe: Sie werden übernommen,
+  sind mit "Internet" markiert und öffnen sich erst beim Anklicken. Die
   Update-Schalter bleiben wie auf diesem PC. Die bisherigen Dateien bleiben
   als ".vor-import" im Datenordner liegen; geht beim Einspielen etwas schief,
   kommt der bisherige Stand zurück.
@@ -264,6 +298,7 @@ Daten
   Dock2.ini, Dock3.ini   Einträge der weiteren Docks
   Profile\<Name>\  die gleichen Dateien je Profil (außer "Standard")
   Symbole\         eigene Symbole (übernommene und nach Namen zugeordnete)
+  Verknüpfungen\   aus "Programme" übernommene Ordner der Ordnermenüs
   Fehler.log       technische Details bei Fehlern
   Fenster.ini      Größe des Einstellungsfensters
 Lässt sich eine dieser INI-Dateien beim Start nicht lesen, fragt Dock Pilot:

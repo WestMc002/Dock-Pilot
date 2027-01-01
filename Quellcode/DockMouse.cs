@@ -196,13 +196,14 @@ namespace DockPilot
                     g.SmoothingMode = SmoothingMode.AntiAlias;
                     g.InterpolationMode = InterpolationMode.HighQualityBicubic;
                     Bitmap src = s.Base ?? s.Zoom;
+                    int pad = s.Base != null ? s.PadBase : s.PadZoom;
                     if (src != null)
                         using (ImageAttributes ia = new ImageAttributes())
                         {
                             ColorMatrix cm = new ColorMatrix();
                             cm.Matrix33 = 0.75f;
                             ia.SetColorMatrix(cm);
-                            g.DrawImage(src, new Rectangle(0, 0, size, size), 0, 0, src.Width, src.Height, GraphicsUnit.Pixel, ia);
+                            g.DrawImage(src, new Rectangle(0, 0, size, size), pad, pad, src.Width - 2 * pad, src.Height - 2 * pad, GraphicsUnit.Pixel, ia);
                         }
                     else if (s.Item.IsSeparator)
                         using (SolidBrush b = new SolidBrush(Color.FromArgb(160, 128, 128, 128)))

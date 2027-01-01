@@ -163,6 +163,7 @@ namespace DockPilot
             d.UpdateCheck = _edit.UpdateCheck;
             d.AutoInstall = _edit.AutoInstall;
             d.KeepOldTask = _edit.KeepOldTask;
+            d.KeepFolders = _edit.KeepFolders;
             d.LastUpdateCheck = _edit.LastUpdateCheck;
             d.NavPinned = _edit.NavPinned;
             _edit.CopyFrom(d);
@@ -173,7 +174,7 @@ namespace DockPilot
         /// <summary>Gibt es Änderungen, die noch nicht gespeichert sind? (Zustand der Felder mit dem gespeicherten vergleichen)</summary>
         internal bool HasChanges()
         {
-            return _baseline != null && (Snapshot() != _baseline || _autostart.Checked != _autostartLoaded);
+            return _baseline != null && (Snapshot() != _baseline || IconsChanged() || _autostart.Checked != _autostartLoaded);
         }
 
         /// <summary>
@@ -186,6 +187,7 @@ namespace DockPilot
             _edit.FirstRun = _original.FirstRun;
             _edit.LastUpdateCheck = _original.LastUpdateCheck;
             _edit.KeepOldTask = _original.KeepOldTask;
+            _edit.KeepFolders = _original.KeepFolders;
             _edit.NavPinned = _original.NavPinned;
             _edit.Profile = _original.Profile; // wird im Tray-Menü umgeschaltet
             // Werte, die außerhalb dieses Fensters geändert werden (Zeitpunkt der Update-Prüfung, Tray-Menü, Stecknadel),
@@ -194,7 +196,7 @@ namespace DockPilot
             foreach (string line in _edit.ToIniText().Split('\n'))
             {
                 if (line.StartsWith("ErsterStart=") || line.StartsWith("LetzteUpdatePruefung=") ||
-                    line.StartsWith("AlteAufgabeBehalten=") || line.StartsWith("NavigationAngepinnt=") || line.StartsWith("Profil=")) continue;
+                    line.StartsWith("AlteAufgabeBehalten=") || line.StartsWith("OrdnerInProgrammeLassen=") || line.StartsWith("NavigationAngepinnt=") || line.StartsWith("Profil=")) continue;
                 sb.Append(line).Append('\n');
             }
             return sb.ToString();

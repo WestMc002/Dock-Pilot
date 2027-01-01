@@ -21,7 +21,8 @@ namespace DockPilot
         public const string Extension = ".dockpilot";
         public static string Filter { get { return L.T("Dock-Pilot-Sicherung (*.dockpilot)|*.dockpilot|Alle Dateien (*.*)|*.*"); } }
         private const string Header = "; Dock Pilot Sicherung 1";
-        private const string SecSettings = "Einstellungen", SecDock = "Dock", SecIconDir = "Symbolordner", SecIcon = "Symbol:";
+        private const string SecSettings = "Einstellungen", SecDock = "Dock", SecIconDir = "Symbolordner", SecIcon = "Symbol:",
+            SecLinkDir = "Verknüpfungsordner", SecLink = "Verknüpfung:";
 
         /// <summary>Sicherung schreiben. Rückgabe: Fehlertext oder null.</summary>
         public static string Export(string file)
@@ -38,7 +39,16 @@ namespace DockPilot
                     if (DockStore.ExistsFor(n)) Add(sb, SecDock + n, ReadOwn(DockStore.FileFor(n)));
                 Add(sb, SecIconDir, Encoding.UTF8.GetBytes(Settings.IconDirectory));
                 // höchstens so viele Symbole, wie das Einlesen annimmt (MaxParts abzüglich Einstellungen, Docks und Symbolordner)
-                int icons = 0, maxIcons = MaxParts - 3 - Settings.ExtraDocks;
+                // Verknüpfungen der übernommenen Ordnermenüs (ab 1.115) – ältere Versionen überlesen diese Abschnitte
+                List<KeyValuePair<string, string>> links = LinkFolders.LinkFiles();
+                int icons = 0, maxIcons = MaxParts - 3 - Settings.ExtraDocks - (links.Count > 0 ? links.Count + 1 : 0);
+                if (maxIcons < 0) throw new Exception(L.T("Der Ordner „Verknüpfungen“ enthält zu viele Dateien für eine Sicherung."));
+                if (links.Count > 0) Add(sb, SecLinkDir, Encoding.UTF8.GetBytes(Settings.LinkDirectory));
+                foreach (KeyValuePair<string, string> link in links)
+                {
+                    byte[] data = SafeIo.ReadBytes(link.Value, MaxLink);
+                    if (data != null) Add(sb, SecLink + link.Key, data);
+                }
                 if (Directory.Exists(Settings.IconDirectory))
                     foreach (string f in Directory.GetFiles(Settings.IconDirectory))
                     {
@@ -85,6 +95,7 @@ namespace DockPilot
         private const int MaxParts = 5000;                  // Abschnitte
         private const int MaxText = DataFile.MaxIni;        // Einstellungen bzw. Einträge eines Docks: wie beim regulären Lesen und Speichern
         private const int MaxIcon = 4 * 1024 * 1024;        // ein Symbol
+        private const int MaxLink = 1024 * 1024;            // eine Verknüpfung
         private const long MaxTotal = 64L * 1024 * 1024;    // alle Inhalte zusammen
         private static readonly string[] IconTypes = { ".png", ".ico", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff", ".icl" };
 
@@ -124,7 +135,7 @@ namespace DockPilot
                         if (!icon && !parts.ContainsKey(name)) AddPart(parts, name, new byte[0]);
                         continue;
                     }
-                    int limit = icon ? MaxIcon : MaxText;
+                    int limit = icon ? MaxIcon : name.StartsWith(SecLink, StringComparison.OrdinalIgnoreCase) ? MaxLink : MaxText;
                     if ((long)line.Length * 3 / 4 > limit + 4)
                         throw new Exception(L.F("Die Sicherung enthält einen zu großen Abschnitt („{0}“).", Short(name)));
                     byte[] data;
@@ -151,6 +162,13 @@ namespace DockPilot
             }
             c.DockHotkeyModifiers = Ini.GetInt(flat, "TastenkuerzelZusatz", 0, 0, 15);
             c.DockHotkeyKey = Ini.GetInt(flat, "TastenkuerzelTaste", 0, 0, 254);
+            // Verknüpfungen der Ordnermenüs: nur .lnk und .url mit zulässigem Pfad; ihr Inhalt wird hier schon geprüft
+            foreach (KeyValuePair<string, byte[]> part in parts)
+            {
+                if (!part.Key.StartsWith(SecLink, StringComparison.OrdinalIgnoreCase)) continue;
+                string linkName = part.Key.Substring(SecLink.Length);
+                if (LinkFolders.IsLinkName(linkName)) c.Links.Add(new BackupLink { Name = linkName, Data = part.Value, Check = LinkCheck.Read(linkName, part.Value) });
+            }
             // Symbole: nur Bilddateien mit einfachem Dateinamen, nichts anderes landet im Symbolordner
             foreach (KeyValuePair<string, byte[]> part in parts)
             {
@@ -165,6 +183,8 @@ namespace DockPilot
             byte[] oldDir;
             string from = parts.TryGetValue(SecIconDir, out oldDir) ? Encoding.UTF8.GetString(oldDir).TrimEnd('\\') : "";
             string to = Settings.IconDirectory.TrimEnd('\\');
+            string fromLinks = parts.TryGetValue(SecLinkDir, out oldDir) ? Encoding.UTF8.GetString(oldDir).TrimEnd('\\') : "";
+            string toLinks = Settings.LinkDirectory.TrimEnd('\\');
             for (int n = 1; n <= Settings.ExtraDocks + 1; n++)
             {
                 byte[] data;
@@ -172,6 +192,8 @@ namespace DockPilot
                 string text = new UTF8Encoding(false).GetString(StripBom(data));
                 if (from.Length > 3 && !from.Equals(to, StringComparison.OrdinalIgnoreCase))
                     text = ReplaceIgnoreCase(text, from + "\\", to + "\\");
+                if (fromLinks.Length > 3 && !fromLinks.Equals(toLinks, StringComparison.OrdinalIgnoreCase))
+                    text = ReplaceIgnoreCase(text, fromLinks + "\\", toLinks + "\\");
                 List<DockItem> items = DockStore.ParseItems(Ini.ParseSections(text.Split('\n')));
                 c.Docks.Add(new KeyValuePair<int, List<DockItem>>(n, items));
             }
@@ -305,11 +327,12 @@ namespace DockPilot
         /// Geprüfte Sicherung einspielen: ersetzt „Dock Pilot.ini“ und die Einträge der Docks und ergänzt den Ordner
         /// „Symbole“. Ohne <paramref name="withAdmin"/> bzw. <paramref name="withHotkeys"/> kommen die Einträge ohne
         /// „Als Administrator“ bzw. ohne Tastenkürzel; ohne <paramref name="withNetwork"/> fehlen Einträge mit
-        /// Netzwerkpfaden (ein Symbol von einem Netzwerkpfad wird nur entfernt). Alles wird erst vollständig in einen Hilfsordner geschrieben;
+        /// Netzwerkpfaden (ein Symbol von einem Netzwerkpfad wird nur entfernt); für Verknüpfungen in Ordnermenüs gilt beides genauso; ohne <paramref name="withLinks"/> bleibt der
+        /// Ordner „Verknüpfungen“, wie er ist. Alles wird erst vollständig in einen Hilfsordner geschrieben;
         /// die bisherigen Einstellungen und Einträge bleiben als „.vor-import“ daneben liegen. Geht beim Ersetzen etwas
         /// schief, kommt der bisherige Stand zurück. Rückgabe: Fehlertext oder null.
         /// </summary>
-        public static string Import(BackupContent c, bool withAdmin, bool withHotkeys, bool withNetwork, Settings current)
+        public static string Import(BackupContent c, bool withAdmin, bool withHotkeys, bool withNetwork, bool withLinks, Settings current)
         {
             string stage = Path.Combine(Settings.DataDirectory, "Wiederherstellen-" + Guid.NewGuid().ToString("N"));
             List<string[]> plan = new List<string[]>();   // { Hilfsdatei, Ziel, Sicherung des alten Stands oder null }
@@ -325,6 +348,17 @@ namespace DockPilot
                     DataFile.WriteBytes(staged, icon.Value, MaxFile);
                     plan.Add(new[] { staged, Path.Combine(Settings.IconDirectory, icon.Key), null });
                 }
+                if (withLinks)
+                    foreach (BackupLink link in c.Links)
+                    {
+                        // mit Netzwerkpfad oder nicht eindeutig prüfbar: wie Einträge nur mit Zustimmung
+                        if (!withNetwork && link.Check.Risk != LinkRisk.None) continue;
+                        string staged = Path.Combine(stage, "v" + (++no));
+                        byte[] data = withNetwork ? link.Data : link.Check.WithoutNetworkHints(link.Data);
+                        if (!withAdmin && link.Check.Admin) data = LinkCheck.WithoutAdmin(data);
+                        DataFile.WriteBytes(staged, data, MaxLink);
+                        plan.Add(new[] { staged, LinkFolders.PathOf(link.Name), null });
+                    }
                 foreach (KeyValuePair<int, List<DockItem>> dock in c.Docks)
                 {
                     List<DockItem> items = new List<DockItem>();
@@ -359,8 +393,9 @@ namespace DockPilot
                     if (DataFile.IsBlocked(step[1]))
                         throw new IOException(L.F("Die Datei konnte beim Start nicht gelesen werden und bleibt bis zum nächsten Start unverändert: {0}", Path.GetFileName(step[1])));
                     if (!File.Exists(step[1])) continue;
-                    bool icon = step[1].StartsWith(Settings.IconDirectory, StringComparison.OrdinalIgnoreCase);
-                    // Symbole: alter Stand im Hilfsordner; Einstellungen und Einträge als „.vor-import“ daneben
+                    bool icon = step[1].StartsWith(Settings.IconDirectory, StringComparison.OrdinalIgnoreCase) ||
+                                step[1].StartsWith(Settings.LinkDirectory, StringComparison.OrdinalIgnoreCase);
+                    // Symbole und Verknüpfungen: alter Stand im Hilfsordner; Einstellungen und Einträge als „.vor-import“ daneben
                     step[2] = icon ? Path.Combine(stage, "alt" + (++no)) : step[1] + ".vor-import";
                     Put(step[1], step[2]);
                 }
@@ -407,6 +442,7 @@ namespace DockPilot
             target.LastUpdateCheck = current.LastUpdateCheck;
             target.UpdateCheck = current.UpdateCheck;
             target.AutoInstall = current.AutoInstall;
+            target.KeepFolders = current.KeepFolders;
             target.KeepOldTask = current.KeepOldTask; // Entscheidung zur alten Aufgabe gilt für diesen PC
             target.Profile = current.Profile;
             if (!withHotkeys)
@@ -474,6 +510,8 @@ namespace DockPilot
         /// <summary>Einträge je Dock (1 = Hauptdock), Pfade schon auf diesen PC umgeschrieben.</summary>
         public readonly List<KeyValuePair<int, List<DockItem>>> Docks = new List<KeyValuePair<int, List<DockItem>>>();
         public readonly List<KeyValuePair<string, byte[]>> Icons = new List<KeyValuePair<string, byte[]>>();
+        /// <summary>Verknüpfungen der Ordnermenüs, Name = Pfad ab dem Ordner „Verknüpfungen“.</summary>
+        public readonly List<BackupLink> Links = new List<BackupLink>();
         /// <summary>Globales Tastenkürzel des Docks in der Sicherung (0 = keins); nur mit „Tastenkürzel übernehmen“.</summary>
         public int DockHotkeyModifiers, DockHotkeyKey;
         /// <summary>Abschnitte mit Symbolen, die nicht übernommen werden (kein Bild oder ungültiger Name).</summary>

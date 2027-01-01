@@ -109,6 +109,12 @@ namespace DockPilot
         private EffectPreview _effectPreview;
         /// <summary>Live-Vorschau: bekommt die noch nicht gespeicherten Einstellungen (null = wieder die gespeicherten). Vom Tray gesetzt.</summary>
         public Action<Settings> Live;
+
+        // Feineinstellung einzelner Symbole auf der Seite „Symbole“ (vom Tray gesetzt, im Screenshot-Modus null)
+        public Func<List<IconEntry>> Icons;
+        public Action<bool, DockItem> MarkIcons;
+        public Action<DockItem> IconScaled;
+        public Action<bool> FinishIcons;
         private readonly Timer _liveTimer = new Timer { Interval = 250 };
         private string _liveSnap;
         private NavList _nav;
@@ -271,6 +277,7 @@ namespace DockPilot
         private void LiveTick()
         {
             if (!Visible || IsDisposed || _baseline == null || _raise == null) return;
+            RefreshIcons();
             string snap = Snapshot();
             if (snap == _liveSnap) return;
             _liveSnap = snap;
@@ -290,6 +297,8 @@ namespace DockPilot
             _liveTimer.Stop();
             _memoryTimer.Stop();
             _statusTimer.Stop();
+            if (MarkIcons != null) MarkIcons(false, null);
+            if (FinishIcons != null) FinishIcons(false);
             if (Live != null) Live(null); // nicht Gespeichertes verwerfen
             base.OnFormClosed(e);
         }
@@ -508,6 +517,7 @@ namespace DockPilot
             _highlight.SelectedIndex = Math.Max(0, Array.IndexOf(HighlightModes, _edit.Highlight));
             _strength.Value = _edit.EffectStrength;
             _reflection.Checked = _edit.Reflection;
+            _uniform.Checked = _edit.UniformIcons;
             _preview.Checked = _edit.Preview;
             _unpinned.Checked = _edit.ShowUnpinned;
             _keepWidth.Checked = _edit.KeepWidth;
@@ -698,6 +708,7 @@ namespace DockPilot
             _edit.Highlight = HighlightModes[Math.Max(0, _highlight.SelectedIndex)];
             _edit.EffectStrength = _strength.Value;
             _edit.Reflection = _reflection.Checked;
+            _edit.UniformIcons = _uniform.Checked;
             _edit.Preview = _preview.Checked;
             _edit.ShowUnpinned = _unpinned.Checked;
             _edit.KeepWidth = _keepWidth.Checked;
@@ -807,6 +818,7 @@ namespace DockPilot
             _edit.LastUpdateCheck = _original.LastUpdateCheck;
             _edit.UpdateDeclined = _original.UpdateDeclined;
             _edit.KeepOldTask = _original.KeepOldTask;
+            _edit.KeepFolders = _original.KeepFolders;
             _edit.Profile = _original.Profile;         // wird im Tray-Menü umgeschaltet
             KeepTrayValues(_edit);
             if (Demo.Active) _edit.AutoInstall = _original.AutoInstall;
@@ -825,6 +837,7 @@ namespace DockPilot
                 ShowStatus(L.F("Nicht gespeichert: {0}", ex.Message), StatusKind.Error);
                 return;
             }
+            if (FinishIcons != null) FinishIcons(true);
             _original.CopyFrom(_edit);
             _autoInstallTurnedOn = false;
             // gespeichert: Das Dock nimmt wieder die gespeicherten Einstellungen (gleicher Stand wie die Vorschau)

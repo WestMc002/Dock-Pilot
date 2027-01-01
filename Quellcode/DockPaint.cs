@@ -207,6 +207,8 @@ namespace DockPilot
                     if (i == _effectIndex && hl == 13) DrawUnderline(g, s, a0);     // Unterstrich
                 }
 
+                if (_markIcons) DrawMarks(g, a0);
+
                 // gezogenes Symbol folgt der Maus
                 if (_dragging && !_dragOut && _dragIndex >= 0 && _dragIndex < _slots.Count)
                 {
@@ -235,6 +237,31 @@ namespace DockPilot
                     if (!string.IsNullOrEmpty(text))
                         DrawLabel(g, text, s.Pos + s.Size / 2f, a0 + _padA + s.Size + Bounce(s) + Hop(s) + _labelGap, dark);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Solange in den Einstellungen die Seite „Symbole“ offen ist: oranger Punkt an Symbolen, deren Größe sich nicht sicher
+        /// angleichen ließ und die noch nicht von Hand eingestellt sind; Rahmen um das dort gewählte Symbol.
+        /// </summary>
+        private void DrawMarks(Graphics g, float a0)
+        {
+            foreach (Slot s in _slots)
+            {
+                if (s.Item.IsSeparator || s.Item.Temp) continue;
+                RectangleF r = Map(s.Pos, a0 + _padA, s.Size, s.Size);
+                if (s.Item == _markItem)
+                {
+                    float o = R(2);
+                    using (GraphicsPath path = Theme.RoundRect(new RectangleF(r.X - o, r.Y - o, r.Width + 2 * o, r.Height + 2 * o), R(6)))
+                    using (Pen pen = new Pen(_accent, Math.Max(1.5f, R(2)))) g.DrawPath(pen, path);
+                }
+                int scale = s.Item.PreviewScale > 0 ? s.Item.PreviewScale : s.Item.IconScale;
+                if (!_s.UniformIcons || s.Look == null || s.Look.Doubt == IconDoubt.None || scale != 100) continue;
+                float d = Math.Max(7f, Math.Min(s.Size * 0.32f, R(12)));
+                RectangleF dot = new RectangleF(r.Right - d * 0.8f, r.Top - d * 0.2f, d, d);
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(255, 140, 0))) g.FillEllipse(b, dot);
+                using (Pen pen = new Pen(Color.White, Math.Max(1f, R(1.5f)))) g.DrawEllipse(pen, dot);
             }
         }
 
@@ -268,11 +295,12 @@ namespace DockPilot
         {
             if (s.Base == null) return;
             int px = Math.Max(1, (int)Math.Round(size));
-            Bitmap src = px > s.Base.Width && s.Zoom != null ? s.Zoom : s.Base;
+            bool big = px > s.Base.Width - 2 * s.PadBase && s.Zoom != null;
+            Bitmap src = big ? s.Zoom : s.Base;
             if (s.Reflect == null || s.ReflectSrc != src || s.ReflectEdge != _s.Edge)
             {
                 s.DisposeReflect();
-                s.Reflect = MakeReflection(src, _s.Edge);
+                s.Reflect = MakeReflection(src, big ? s.PadZoom : s.PadBase, _s.Edge);
                 s.ReflectSrc = src;
                 s.ReflectEdge = _s.Edge;
             }
@@ -303,11 +331,11 @@ namespace DockPilot
         }
 
         /// <summary>Kopie des Symbols, deren Deckkraft zur Seite des Bildschirmrands hin 30 % beträgt und nach 40 % ausläuft.</summary>
-        private static Bitmap MakeReflection(Bitmap src, DockEdge edge)
+        private static Bitmap MakeReflection(Bitmap src, int pad, DockEdge edge)
         {
-            int w = src.Width, h = src.Height;
+            int w = src.Width - 2 * pad, h = src.Height - 2 * pad; // nur das Feld, ohne den Platz ringsum
             Bitmap bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb);
-            using (Graphics g = Graphics.FromImage(bmp)) g.DrawImage(src, 0, 0, w, h);
+            using (Graphics g = Graphics.FromImage(bmp)) g.DrawImage(src, new Rectangle(0, 0, w, h), new Rectangle(pad, pad, w, h), GraphicsUnit.Pixel);
             BitmapData bd = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
             try
             {
@@ -483,6 +511,9 @@ namespace DockPilot
         /// <summary>sat: Farbsättigung (1 = normal, 0 = grau); tint: Anteil Akzentfarbe (0 = keiner).</summary>
         private void DrawIcon(Graphics g, Slot s, float along, float across, float size, float alpha, bool pressed, float sat, float tint)
         {
+            // von Hand vergrößertes Symbol: am Bildschirmrand nicht abschneiden, sondern etwas zur Mitte rücken
+            int fine = s.Item.PreviewScale > 0 ? s.Item.PreviewScale : s.Item.IconScale;
+            if (fine > 100) across += Math.Max(0f, size * (fine - 100) / 200f - _edgeDist - _padA);
             RectangleF rf = Map(along, across, size, size);
             int px = Math.Max(1, (int)Math.Round(size));
             Rectangle r = new Rectangle((int)Math.Round(rf.X + (rf.Width - px) / 2f), (int)Math.Round(rf.Y + (rf.Height - px) / 2f), px, px);
@@ -490,13 +521,16 @@ namespace DockPilot
             using (SolidBrush hit = new SolidBrush(Color.FromArgb(1, 0, 0, 0))) g.FillRectangle(hit, r);
             if (s.Base == null) return;
             bool plain = alpha >= 1f && !pressed && sat >= 1f && tint <= 0f;
-            if (px == s.Base.Width && plain)
+            int basePx = s.Base.Width - 2 * s.PadBase;
+            if (px == basePx && plain)
             {
                 g.InterpolationMode = InterpolationMode.NearestNeighbor;
-                g.DrawImage(s.Base, r.X, r.Y, s.Base.Width, s.Base.Height); // 1:1, gestochen scharf
+                g.DrawImage(s.Base, r.X - s.PadBase, r.Y - s.PadBase, s.Base.Width, s.Base.Height); // 1:1, gestochen scharf
                 return;
             }
-            Bitmap img = px > s.Base.Width && s.Zoom != null ? s.Zoom : s.Base;
+            bool big = px > basePx && s.Zoom != null;
+            Bitmap img = big ? s.Zoom : s.Base;
+            int pad = big ? s.PadZoom : s.PadBase;
             PixelOffsetMode oldPo = g.PixelOffsetMode;
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
             g.PixelOffsetMode = PixelOffsetMode.HighQuality;
@@ -518,7 +552,14 @@ namespace DockPilot
                         new float[] { tint * _accent.R / 255f, tint * _accent.G / 255f, tint * _accent.B / 255f, 0, 1 }
                     }));
                 }
-                g.DrawImage(img, r, 0, 0, img.Width, img.Height, GraphicsUnit.Pixel, ia);
+                if (pad == 0) g.DrawImage(img, r, 0, 0, img.Width, img.Height, GraphicsUnit.Pixel, ia);
+                else
+                {
+                    // Bild mit Platz ringsum: Das Feld darin kommt genau auf r, Schatten ragen darüber hinaus
+                    float m = pad * px / (float)(img.Width - 2 * pad);
+                    g.DrawImage(img, new[] { new PointF(r.Left - m, r.Top - m), new PointF(r.Right + m, r.Top - m), new PointF(r.Left - m, r.Bottom + m) },
+                        new RectangleF(0, 0, img.Width, img.Height), GraphicsUnit.Pixel, ia);
+                }
             }
             g.PixelOffsetMode = oldPo;
         }

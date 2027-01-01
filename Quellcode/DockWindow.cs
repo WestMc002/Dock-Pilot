@@ -31,6 +31,8 @@ namespace DockPilot
         {
             public DockItem Item;
             public Bitmap Master, Base, Zoom;
+            public IconLook Look;                           // gemessene sichtbare Größe von Master
+            public int PadBase, PadZoom;                    // Platz rings um das Feld in Base bzw. Zoom (0 = Bild füllt das Feld)
             public HashSet<string> Exes = new HashSet<string>();
             public List<IntPtr> Windows = new List<IntPtr>();
             public DateTime BounceStart = DateTime.MinValue;
@@ -215,7 +217,7 @@ namespace DockPilot
             Bounds = _winRect;
             // Größer gestellt (oder höhere Skalierung)? Dann Symbole in passender Auflösung neu laden, sonst wären sie unscharf
             List<Slot> sharper = new List<Slot>();
-            float need = Math.Min(256f, _zoomPx);
+            float need = Math.Min(256f, LoadSize() == 48 ? _zoomPx : LoadSize());
             foreach (Slot s in _slots)
                 if (s.Master != null && Math.Max(s.Master.Width, s.Master.Height) < need - 0.5f) sharper.Add(s);
             if (sharper.Count > 0 && IsHandleCreated) LoadIconsAsync(sharper);
@@ -274,8 +276,9 @@ namespace DockPilot
                 default: _winRect = new Rectangle(work.Right - _T, work.Top, _T, _Lwin); break;
             }
 
-            if (oldScale != _sc || oldBase != _basePx || oldZoom != _zoomPx)
+            if (oldScale != _sc || oldBase != _basePx || oldZoom != _zoomPx || _uniform != _s.UniformIcons)
             {
+                _uniform = _s.UniformIcons;
                 foreach (Slot s in _slots) Rescale(s);
             }
         }
@@ -357,13 +360,14 @@ namespace DockPilot
         /// <summary>Symbole im Hintergrund laden (Netzwerkpfade können dauern), danach einsetzen.</summary>
         private void LoadIconsAsync(List<Slot> slots)
         {
-            int size = (int)Math.Max(48, Math.Min(256, Math.Ceiling(_zoomPx)));
+            int size = LoadSize();
             Thread t = new Thread(delegate ()
             {
                 foreach (Slot s in slots)
                 {
                     if (s.Item.IsSeparator) continue;
                     Bitmap master = IconLoader.Load(s.Item, size);
+                    IconLook look = IconLook.Measure(master);
                     HashSet<string> exes = ExeKeys(s.Item);
                     Slot slot = s;
                     try
@@ -373,6 +377,7 @@ namespace DockPilot
                             if (!_slots.Contains(slot)) { master.Dispose(); return; }
                             if (slot.Master != null) slot.Master.Dispose();
                             slot.Master = master;
+                            slot.Look = look;
                             slot.Exes = exes;
                             Rescale(slot);
                             _nextRunning = DateTime.MinValue;
@@ -387,14 +392,82 @@ namespace DockPilot
             t.Start();
         }
 
+        private bool _uniform; // einheitliche Größe: Stand, mit dem die Symbole zuletzt skaliert wurden
+
+        /// <summary>Größe, in der Symbole geladen werden: bei einheitlicher Größe mit Reserve für vergrößerte Symbole.</summary>
+        private int LoadSize()
+        {
+            return (int)Math.Max(48, Math.Min(256, Math.Ceiling(_zoomPx * (_s.UniformIcons ? 1.35f : 1f))));
+        }
+
         private void Rescale(Slot s)
         {
             if (s.Master == null) return;
             if (s.Base != null) s.Base.Dispose();
             if (s.Zoom != null) s.Zoom.Dispose();
             s.DisposeReflect();
-            s.Base = IconLoader.Fit(s.Master, Math.Max(1, (int)_basePx));
-            s.Zoom = IconLoader.Fit(s.Master, Math.Max(1, (int)_zoomPx));
+            int basePx = Math.Max(1, (int)_basePx), zoomPx = Math.Max(1, (int)_zoomPx);
+            int scale = s.Item.PreviewScale > 0 ? s.Item.PreviewScale : s.Item.IconScale;
+            if (!_s.UniformIcons && scale == 100)
+            {
+                s.PadBase = s.PadZoom = 0;
+                s.Base = IconLoader.Fit(s.Master, basePx);
+                s.Zoom = IconLoader.Fit(s.Master, zoomPx);
+                return;
+            }
+            if (s.Look == null) s.Look = IconLook.Measure(s.Master);
+            IconLook look = _s.UniformIcons ? s.Look : IconLook.None;
+            s.PadBase = IconLook.PadFor(basePx);
+            s.PadZoom = IconLook.PadFor(zoomPx);
+            s.Base = look.Render(s.Master, basePx, scale);
+            s.Zoom = look.Render(s.Master, zoomPx, scale);
+        }
+
+        // ------------------------------------------------------------------ Feineinstellung der Symbolgröße (Einstellungsfenster)
+
+        private bool _markIcons;    // Seite „Symbole“ offen: unsichere Symbole mit einem Punkt markieren
+        private DockItem _markItem; // dort gewähltes Symbol: eingerahmt
+
+        /// <summary>Feste Einträge mit Symbol; Doubt nur bei einheitlicher Größe und geladenem Symbol.</summary>
+        public void AddIconEntries(List<IconEntry> list)
+        {
+            foreach (Slot s in _slots)
+            {
+                if (s.Item.IsSeparator || s.Item.Temp) continue;
+                list.Add(new IconEntry { Item = s.Item, Dock = Number, Doubt = _s.UniformIcons && s.Look != null ? s.Look.Doubt : IconDoubt.None });
+            }
+        }
+
+        public void MarkIcons(bool on, DockItem selected)
+        {
+            if (_markIcons == on && _markItem == selected) return;
+            _markIcons = on;
+            _markItem = selected;
+            _dirty = true;
+        }
+
+        /// <summary>Feineinstellung eines Symbols hat sich geändert: neu zeichnen. false = gehört nicht zu diesem Dock.</summary>
+        public bool RescaleIcon(DockItem item)
+        {
+            foreach (Slot s in _slots)
+                if (s.Item == item) { Rescale(s); _dirty = true; return true; }
+            return false;
+        }
+
+        /// <summary>Noch nicht gespeicherte Feineinstellungen übernehmen (save) oder verwerfen.</summary>
+        public void FinishIconScales(bool save)
+        {
+            bool changed = false;
+            foreach (Slot s in _slots)
+            {
+                int value = s.Item.PreviewScale;
+                if (value == 0) continue;
+                s.Item.PreviewScale = 0;
+                if (save && value != s.Item.IconScale) { s.Item.IconScale = value; changed = true; }
+                Rescale(s);
+                _dirty = true;
+            }
+            if (changed) Save();
         }
 
         /// <summary>EXE-Dateien, an denen ein laufendes Programm erkannt wird (Ziel, Ziel der Verknüpfung, Symboldatei).</summary>

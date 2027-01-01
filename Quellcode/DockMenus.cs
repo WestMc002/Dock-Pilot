@@ -1217,7 +1217,7 @@ namespace DockPilot
         /// Ordner und Internetseiten öffnet dann die Windows-Oberfläche (globale Vorgabe vom 23.12.2026, ab 1.111). Auf
         /// Systemen ohne normale Rechte (Updater.AlwaysElevated) bleibt es beim direkten Start.
         /// </summary>
-        private static bool MustDropRights
+        internal static bool MustDropRights
         {
             get { return Autostart.IsElevated && !Updater.AlwaysElevated; }
         }

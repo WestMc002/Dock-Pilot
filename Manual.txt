@@ -126,6 +126,22 @@ Imported are all items, separators, folder menus (KkMenu), custom icons
 (copied to the data folder), sizes, position, automatic hiding and the
 shortcut. Afterwards close RocketDock and remove it from autostart.
 
+Copying the folders of folder menus
+-----------------------------------
+If folder menus point to folders under "Program Files" inside the RocketDock or
+Dock Pilot folder, Dock Pilot offers at startup and after importing from
+RocketDock to copy them to the data folder (subfolder "Verknüpfungen"), where
+shortcuts can be added without administrator rights. The items of all docks and
+profiles are switched. Dock Pilot also checks the shortcuts themselves: if their
+icon is still in the RocketDock folder, the image is copied to the folder
+"Symbole" and the shortcut points there. Existing images are not overwritten;
+identical ones are reused. Shortcuts that still need the old
+folder (e.g. a program in it) are listed at the end. The old folders stay
+unchanged; delete them yourself once RocketDock no longer needs them. "Later" asks again at the next start, "Don't
+ask again" only after a new import from RocketDock. Other folders under "Program
+Files" are left alone. If Dock Pilot is running as administrator, it does not
+ask.
+
 Settings
 --------
 Click the tray icon or right-click the dock > Settings. The dock shows changes
@@ -163,6 +179,14 @@ opens in its original size.
 - Icons: size, spacing between icons, mark running programs, show running
   programs without an item, window preview, reflection; show shelf (off =
   icons only), opacity and corner radius of the shelf
+  Uniform size: "Match icon sizes" (off by default) draws all icons at the same
+  size. Transparent margins, shadows and reflections do not count, full squares
+  are drawn slightly smaller. The images themselves stay unchanged. If the
+  result is uncertain (white background, very large margin, very narrow, almost
+  transparent), the icon in the dock shows an orange dot while the page is open
+  and is listed first under "Fine adjustment". "Size of this icon" (70 to 130 %)
+  adjusts each icon individually, even without "Match icon sizes"; the icon is
+  framed in the dock. The dot disappears once the icon is adjusted manually.
 - Zoom: zoom effect, i.e. how the icons under the mouse grow (automatic,
   bubble, soft bubble, magnifier, lift, pulse, off), size under the mouse, how
   many neighbors grow along. With bubble, "Shelf keeps its width": the other
@@ -214,7 +238,15 @@ opens in its original size.
   with "As administrator", a shortcut or a network path (\\Server\..., a
   mapped network drive such as Z: or a redirected folder, e.g. a symbolic
   link) are highlighted; all of these are only imported if you turn them on
-  there (default: off, items with network paths are then missing). The update
+  there (default: off, items with network paths are then missing). The backup
+  also contains the shortcuts (.lnk, .url) from the folder "Verknüpfungen" in
+  the data folder; they are also only restored on request. Dock Pilot reads
+  the target, working folder, parameters and icon of each shortcut first: those
+  with a network path or content that cannot be verified (e.g. Store apps) are
+  marked in the list and are missing unless the switch for network shares is on;
+  "As administrator" also needs your consent here. Web addresses do not count as
+  network shares: they are imported, marked "Internet" and only open when
+  clicked. The update
   switches stay as on this PC. The previous files remain as ".vor-import" in
   the data folder; if something goes wrong while restoring, the previous state
   comes back.
@@ -250,6 +282,7 @@ Data
   Dock2.ini, Dock3.ini   items of the other docks
   Profile\<Name>\  the same files per profile (except "Default")
   Symbole\         custom icons (imported and assigned by name)
+  Verknüpfungen\   folders of folder menus copied from "Program Files"
   Fehler.log       technical details on errors (in German)
   Fenster.ini      size of the settings window
 If one of these INI files cannot be read at startup, Dock Pilot asks: "Start

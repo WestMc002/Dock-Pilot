@@ -264,6 +264,7 @@ namespace DockPilot
             _autoRetry.Tick += delegate { _autoRetry.Stop(); TryAutoUpdate(); };
             SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
             CheckOldTask();
+            CheckMenuFolders(false);
         }
 
         /// <summary>
@@ -331,6 +332,124 @@ namespace DockPilot
                     AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
+        // ------------------------------------------------------------------ Ordner aus „Programme“ übernehmen
+
+        private bool _foldersRunning; // Kopie läuft oder Rückfrage steht aus (nur UI-Thread)
+
+        /// <summary>
+        /// Liegen Ordner von Ordnermenüs unter „Programme“ im Ordner von RocketDock oder Dock Pilot? Dann anbieten, sie in den
+        /// Datenordner zu übernehmen (LinkFolders). always = auch nach „Nicht mehr fragen“ (gleich nach dem Import).
+        /// </summary>
+        private void CheckMenuFolders(bool always)
+        {
+            if (Demo.Active || DataFile.SettingsBlocked || _foldersRunning || (!always && _settings.KeepFolders)) return;
+            if (Shell.MustDropRights) return; // nur mit normalen Rechten kopieren; der nächste normale Start fragt
+            _foldersRunning = true;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                List<string> found = null;
+                try { found = LinkFolders.Find(); }
+                catch (Exception ex) { Log.Write("Ordner der Ordnermenüs prüfen", ex); }
+                try
+                {
+                    _invoker.BeginInvoke((MethodInvoker)delegate
+                    {
+                        if (found == null || found.Count == 0) { _foldersRunning = false; return; }
+                        WhenIdle(delegate { AskMenuFolders(found); });
+                    });
+                }
+                catch { }
+            });
+        }
+
+        /// <summary>Erst ausführen, wenn kein Dialog und kein Menü offen ist und im Dock nichts gezogen wird (alle 0,5 s nachsehen).</summary>
+        private void WhenIdle(Action action)
+        {
+            if (!UiBusy()) { action(); return; }
+            System.Windows.Forms.Timer wait = new System.Windows.Forms.Timer();
+            wait.Interval = 500;
+            wait.Tick += delegate
+            {
+                if (UiBusy()) return;
+                wait.Stop();
+                wait.Dispose();
+                action();
+            };
+            wait.Start();
+        }
+
+        private void AskMenuFolders(List<string> found)
+        {
+            List<string> shown = found.Count > 8 ? found.GetRange(0, 7) : found;
+            string list = string.Join("\n", shown.ToArray());
+            if (shown.Count < found.Count) list += "\n" + L.F("… und {0} weitere", found.Count - shown.Count);
+            DialogResult answer = MessageBox.ShowChoice(
+                L.F("Diese Ordner von Ordnermenüs liegen unter „Programme“:\n{0}\n\nDort lassen sich ohne Administratorrechte keine Verknüpfungen ablegen. Dock Pilot kann die Ordner in den eigenen Datenordner kopieren und die Einträge im Dock darauf umstellen. Die alten Ordner bleiben unverändert liegen.\n\nOrdner jetzt übernehmen?", list),
+                new[] { L.T("Übernehmen"), L.T("Später"), L.T("Nicht mehr fragen") },
+                new[] { DialogResult.Yes, DialogResult.No, DialogResult.Ignore }, 1, MessageBoxIcon.Question);
+            if (answer == DialogResult.Ignore)
+            {
+                _settings.KeepFolders = true;
+                _settings.Save();
+            }
+            // Arbeit, die ein Beenden für ein Update nicht unterbrechen darf (Work)
+            if (answer != DialogResult.Yes || !Work.Enter()) { _foldersRunning = false; return; }
+            Thread copy = new Thread(delegate ()
+            {
+                Dictionary<string, string> map = null;
+                LinkFix fix = null;
+                string error = null;
+                try { map = LinkFolders.Copy(found, out fix); }
+                catch (Exception ex) { error = ex.Message; Log.Write("Ordner übernehmen", ex); }
+                try { _invoker.BeginInvoke((MethodInvoker)delegate { WhenIdle(delegate { FinishMenuFolders(map, fix, error); }); }); }
+                catch { Work.Exit(); } // Dock Pilot wird gerade beendet: Einträge zeigen weiter auf die alten Ordner
+            });
+            copy.SetApartmentState(ApartmentState.STA); // Verknüpfungen lesen und ändern (LinkFix)
+            copy.IsBackground = true;
+            copy.Start();
+        }
+
+        /// <summary>Ordner sind kopiert: Einträge umstellen und die Docks neu laden.</summary>
+        private void FinishMenuFolders(Dictionary<string, string> map, LinkFix fix, string error)
+        {
+            try
+            {
+                if (error == null)
+                    try { LinkFolders.UpdateItems(map, fix); }
+                    catch (Exception ex)
+                    {
+                        error = ex.Message;
+                        Log.Write("Ordner übernehmen", ex);
+                        LinkFolders.Remove(map, fix);
+                    }
+                if (error == null) ReloadAllItems();
+            }
+            finally
+            {
+                Work.Exit();
+                _foldersRunning = false;
+            }
+            if (error != null)
+            {
+                MessageBox.Show(L.F("Die Ordner wurden nicht übernommen, im Dock hat sich nichts geändert.\n\n{0}", error), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            string text = L.F("Die Ordner liegen jetzt hier:\n{0}\n\nDie Einträge im Dock sind umgestellt.", Settings.LinkDirectory);
+            if (fix.Fixed > 0)
+                text += " " + (fix.Fixed == 1 ? L.T("1 Verknüpfung zeigte noch in den alten Ordner und ist angepasst.")
+                                              : L.F("{0} Verknüpfungen zeigten noch in den alten Ordner und sind angepasst.", fix.Fixed));
+            if (fix.Left.Count > 0)
+            {
+                List<string> shown = fix.Left.Count > 8 ? fix.Left.GetRange(0, 7) : fix.Left;
+                text += "\n\n" + L.T("Diese Verknüpfungen brauchen den alten Ordner weiter oder ließen sich nicht prüfen:") + "\n" + string.Join("\n", shown.ToArray());
+                if (shown.Count < fix.Left.Count) text += "\n" + L.F("… und {0} weitere", fix.Left.Count - shown.Count);
+                text += "\n\n" + L.T("Die alten Ordner sind unverändert. Bitte erst löschen, wenn diese Verknüpfungen geändert sind.");
+                Log.Write("Ordner übernehmen", "Zeigen weiter in den alten Ordner oder nicht prüfbar: " + string.Join(", ", fix.Left.ToArray()));
+            }
+            else text += "\n\n" + L.T("Die alten Ordner sind unverändert; Sie können sie löschen, wenn RocketDock sie nicht mehr braucht.");
+            MessageBox.Show(text, AppInfo.Name, MessageBoxButtons.OK, fix.Left.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+        }
+
         // ------------------------------------------------------------------ Weitere Docks und Profile
 
         private readonly DockWindow[] _extra = new DockWindow[Settings.ExtraDocks]; // Dock 2 und 3, null = aus
@@ -383,6 +502,13 @@ namespace DockPilot
                 DockStore.Save(items, number);
             }
             return items;
+        }
+
+        private List<DockWindow> AllDocks()
+        {
+            List<DockWindow> list = new List<DockWindow> { _dock };
+            foreach (DockWindow d in _extra) if (d != null && !d.IsDisposed) list.Add(d);
+            return list;
         }
 
         /// <summary>Alle Docks zeigen die Einträge des aktiven Profils.</summary>
@@ -492,9 +618,15 @@ namespace DockPilot
         private bool BusyForUpdate()
         {
             if (Work.Running > 0) return true; // Papierkorb, Verknüpfungen, Sicherung, Import
+            if (_form != null && !_form.IsDisposed && _form.HasChanges()) return true;
+            return UiBusy();
+        }
+
+        /// <summary>Ist gerade ein Menü oder Dialog offen oder wird im Dock gezogen?</summary>
+        private bool UiBusy()
+        {
             if (_dock.Busy) return true;
             foreach (DockWindow d in _extra) if (d != null && d.Busy) return true;
-            if (_form != null && !_form.IsDisposed && _form.HasChanges()) return true;
             foreach (Form f in Application.OpenForms) if (f.Modal) return true; // Info-Fenster, Eigenschaften, Rückfragen …
             if (_trayMenu.Visible) return true;
             return false;
@@ -586,6 +718,7 @@ namespace DockPilot
             }
             DockStore.Save(items);
             _dock.SetItems(items);
+            CheckMenuFolders(true); // Ordnermenüs liegen meist noch im Ordner von RocketDock
             return true;
         }
 
@@ -617,9 +750,9 @@ namespace DockPilot
                 MessageBox.Show(owner, L.F("Die Sicherung konnte nicht gelesen werden.\n\n{0}", ex.Message), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return false;
             }
-            bool withAdmin, withHotkeys, withNetwork;
-            if (!BackupDialog.Ask(owner, file, content, out withAdmin, out withHotkeys, out withNetwork)) return false;
-            string err = Backup.Import(content, withAdmin, withHotkeys, withNetwork, _settings);
+            bool withAdmin, withHotkeys, withNetwork, withLinks;
+            if (!BackupDialog.Ask(owner, file, content, out withAdmin, out withHotkeys, out withNetwork, out withLinks)) return false;
+            string err = Backup.Import(content, withAdmin, withHotkeys, withNetwork, withLinks, _settings);
             if (err != null)
             {
                 MessageBox.Show(owner, L.F("Die Sicherung konnte nicht wiederhergestellt werden.\n\n{0}", err), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -824,6 +957,19 @@ namespace DockPilot
                     if (preview != null) _dock.ShowNow(); // bei „Automatisch ausblenden“ die Änderung kurz zeigen
                     SyncDocks(preview);
                 };
+                // Feineinstellung einzelner Symbole (Seite „Symbole“)
+                _form.Icons = delegate
+                {
+                    List<IconEntry> list = new List<IconEntry>();
+                    foreach (DockWindow d in AllDocks()) d.AddIconEntries(list);
+                    return list;
+                };
+                _form.MarkIcons = delegate (bool on, DockItem item) { foreach (DockWindow d in AllDocks()) d.MarkIcons(on, item); };
+                _form.IconScaled = delegate (DockItem item)
+                {
+                    foreach (DockWindow d in AllDocks()) if (d.RescaleIcon(item)) d.ShowNow();
+                };
+                _form.FinishIcons = delegate (bool save) { foreach (DockWindow d in AllDocks()) d.FinishIconScales(save); };
                 _form.SetPreviewItems(_dock.Items);     // Beispiel-Dock auf der Seite „Effekte“
                 _form.FormClosed += delegate { _form = null; };
                 _form.Show();
