@@ -239,5 +239,28 @@ namespace DockPilot
             path.CloseFigure();
             return path;
         }
+
+        /// <summary>Rechteck mit eigenem Eckenradius oben und unten (Leiste im Dock, ab 1.117); 0 = eckig. Passen beide nicht untereinander, werden sie im gleichen Verhältnis kleiner.</summary>
+        public static GraphicsPath RoundRect(RectangleF r, float top, float bottom)
+        {
+            if (top == bottom) return RoundRect(r, top);
+            top = Math.Max(0f, Math.Min(top, r.Width / 2f));
+            bottom = Math.Max(0f, Math.Min(bottom, r.Width / 2f));
+            if (top + bottom > r.Height)
+            {
+                float k = r.Height / (top + bottom);
+                top *= k;
+                bottom *= k;
+            }
+            GraphicsPath path = new GraphicsPath();
+            path.AddLine(r.X + top, r.Y, r.Right - top, r.Y);
+            if (top > 0.25f) path.AddArc(r.Right - 2 * top, r.Y, 2 * top, 2 * top, 270, 90);
+            if (bottom > 0.25f) path.AddArc(r.Right - 2 * bottom, r.Bottom - 2 * bottom, 2 * bottom, 2 * bottom, 0, 90);
+            path.AddLine(r.Right - bottom, r.Bottom, r.X + bottom, r.Bottom);
+            if (bottom > 0.25f) path.AddArc(r.X, r.Bottom - 2 * bottom, 2 * bottom, 2 * bottom, 90, 90);
+            if (top > 0.25f) path.AddArc(r.X, r.Y, 2 * top, 2 * top, 180, 90);
+            path.CloseFigure();
+            return path;
+        }
     }
 }

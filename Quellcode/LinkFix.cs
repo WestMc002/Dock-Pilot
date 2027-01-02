@@ -28,8 +28,10 @@ namespace DockPilot
 
         /// <summary>Anzahl angepasster Verknüpfungen.</summary>
         public int Fixed;
-        /// <summary>Namen der Verknüpfungen, die weiter in den alten Ordner zeigen.</summary>
-        public readonly List<string> Left = new List<string>();
+        /// <summary>Anzahl geprüfter Verknüpfungen.</summary>
+        public int Checked;
+        /// <summary>Was offen bleibt: fehlende Symbole, Pfade in den alten Ordner, nicht lesbare Verknüpfungen.</summary>
+        public readonly List<LinkIssue> Left = new List<LinkIssue>();
         /// <summary>Dafür neu nach „Symbole“ kopierte Bilder (nach einem Fehler wieder entfernen).</summary>
         public readonly List<string> NewIcons = new List<string>();
 
@@ -51,29 +53,50 @@ namespace DockPilot
             {
                 string ext = Path.GetExtension(file).ToLowerInvariant();
                 if (ext != ".lnk" && ext != ".url") continue;
+                string name = Path.GetFileNameWithoutExtension(file);
+                Checked++;
                 try
                 {
                     DateTime time = File.GetLastWriteTimeUtc(file);
-                    bool rest = false;
-                    bool changed = ext == ".lnk" ? Link(file, ref rest) : Url(file, ref rest);
+                    bool changed = ext == ".lnk" ? Link(file, name) : Url(file, name);
                     if (changed)
                     {
                         Fixed++;
                         try { File.SetLastWriteTimeUtc(file, time); } catch { } // Sortierung „Neueste zuerst“
                     }
-                    if (rest) Left.Add(Path.GetFileNameWithoutExtension(file));
                 }
                 catch (Exception ex)
                 {
                     // eine nicht lesbare Verknüpfung hält die Übernahme nicht auf: Kopie bleibt, wie sie ist
                     Log.Write("Verknüpfung prüfen", Path.GetFileName(file) + ": " + ex.Message);
-                    Left.Add(Path.GetFileNameWithoutExtension(file));
+                    Add(name, LinkTrouble.Unreadable, ex.Message);
                 }
             }
-            foreach (string sub in Directory.GetDirectories(dir)) Folder(sub);
+            foreach (string sub in Directory.GetDirectories(dir))
+                if ((File.GetAttributes(sub) & FileAttributes.ReparsePoint) == 0) Folder(sub); // Umleitungen nicht folgen
         }
 
-        private bool Link(string file, ref bool rest)
+        private void Add(string name, LinkTrouble trouble, string detail)
+        {
+            if (!Left.Exists(delegate (LinkIssue i) { return i.Name == name && i.Trouble == trouble && i.Detail == detail; }))
+                Left.Add(new LinkIssue { Name = name, Trouble = trouble, Detail = detail });
+        }
+
+        /// <summary>Was nach dem Anpassen noch im Pfad steht, als offen vermerken.</summary>
+        private void CheckPath(string name, string path)
+        {
+            if (Old(path)) Add(name, LinkTrouble.OldPath, LinkFolders.Full(path));
+        }
+
+        /// <summary>Wie CheckPath für das Symbol: Fehlt das Bild, zählt sein Dateiname (so muss es in „Symbole“ heißen).</summary>
+        public void CheckIcon(string name, string icon)
+        {
+            string full = LinkFolders.Full(icon);
+            if (full != null && Ours(full) && IsImage(full) && !File.Exists(full)) Add(name, LinkTrouble.MissingIcon, Path.GetFileName(full));
+            else CheckPath(name, icon);
+        }
+
+        private bool Link(string file, string name)
         {
             bool changed = false;
             using (ShellLink link = OpenLink(file))
@@ -87,11 +110,16 @@ namespace DockPilot
             }
             // noch einmal lesen: Steht danach wirklich nichts mehr vom alten Ordner darin?
             using (ShellLink link = OpenLink(file))
-                rest = Old(link.Target) || Old(link.WorkingDirectory) || Old(link.Icon) || OldText(link.Arguments);
+            {
+                CheckPath(name, link.Target);
+                CheckPath(name, link.WorkingDirectory);
+                CheckIcon(name, link.Icon);
+                if (OldText(link.Arguments)) Add(name, LinkTrouble.OldPath, link.Arguments);
+            }
             return changed;
         }
 
-        private bool Url(string file, ref bool rest)
+        private bool Url(string file, string name)
         {
             byte[] raw = SafeIo.ReadBytes(file, 1024 * 1024);
             if (raw == null) return false;
@@ -105,7 +133,8 @@ namespace DockPilot
                 int eq = line.IndexOf('=');
                 if (eq <= 0) continue;
                 string key = line.Substring(0, eq).Trim(), value = line.Substring(eq + 1).Trim(), next = null;
-                if (key.Equals("IconFile", StringComparison.OrdinalIgnoreCase)) next = Icon(value);
+                bool icon = key.Equals("IconFile", StringComparison.OrdinalIgnoreCase);
+                if (icon) next = Icon(value);
                 else if (key.Equals("WorkingDirectory", StringComparison.OrdinalIgnoreCase)) next = Moved(value);
                 else if (key.Equals("URL", StringComparison.OrdinalIgnoreCase))
                 {
@@ -114,7 +143,7 @@ namespace DockPilot
                     if (!Uri.TryCreate(value, UriKind.Absolute, out uri)) continue;
                     next = Moved(uri.LocalPath);
                     if (next != null) next = new Uri(next).AbsoluteUri;
-                    else if (Old(uri.LocalPath)) rest = true;
+                    else CheckPath(name, uri.LocalPath);
                 }
                 else continue;
                 // lässt sich der neue Pfad in der Kodierung der Datei nicht schreiben, bleibt die Zeile
@@ -123,7 +152,8 @@ namespace DockPilot
                     lines[i] = line.Substring(0, eq + 1) + next + end;
                     changed = true;
                 }
-                else if (Old(value)) rest = true;
+                else if (icon) CheckIcon(name, value);
+                else CheckPath(name, value);
             }
             if (changed) DataFile.WriteBytes(file, enc.GetBytes(string.Join("\n", lines)), 2 * 1024 * 1024);
             return changed;
@@ -166,6 +196,25 @@ namespace DockPilot
             return full != null && _roots.Exists(delegate (string r) { return full.Equals(r, StringComparison.OrdinalIgnoreCase) || LinkFolders.Under(full, r); });
         }
 
+        private static bool IsImage(string full)
+        {
+            return Array.IndexOf(ImageTypes, Path.GetExtension(full).ToLowerInvariant()) >= 0;
+        }
+
+        /// <summary>
+        /// Symbol, um das sich Dock Pilot kümmert: im alten Ordner oder in einem Ordner „Symbole“ von Dock Pilot (auch dem eines
+        /// anderen Benutzers, z. B. nach dem Wiederherstellen einer Sicherung). Netzwerkpfade nie: nicht einmal nachsehen.
+        /// </summary>
+        private bool Ours(string full)
+        {
+            if (full.StartsWith(@"\\", StringComparison.Ordinal)) return false;
+            if (Old(full)) return true;
+            string dir = Path.GetDirectoryName(full);
+            return dir != null && Path.GetFileName(dir).Equals(Path.GetFileName(Settings.IconDirectory), StringComparison.OrdinalIgnoreCase) &&
+                (dir.Equals(Settings.IconDirectory, StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(Path.GetFileName(Path.GetDirectoryName(dir)), "Dock Pilot", StringComparison.OrdinalIgnoreCase));
+        }
+
         private bool OldText(string text)
         {
             string t;
@@ -175,16 +224,24 @@ namespace DockPilot
 
         /// <summary>
         /// Symboldatei aus dem alten Ordner: liegt sie in einem kopierten Ordner, dorthin zeigen; sonst das Bild nach „Symbole“
-        /// kopieren. null = nichts zu tun oder nicht möglich (fehlt, kein Bild).
+        /// kopieren. Gibt es das Bild dort nicht mehr, gilt ein gleichnamiges in „Symbole“ (ab 1.116; RocketDock schon gelöscht).
+        /// null = nichts zu tun oder nicht möglich (fehlt auch dort, kein Bild).
         /// </summary>
         public string Icon(string file)
         {
             string moved = Moved(file);
             if (moved != null) return moved;
-            if (!Old(file)) return null;
             string full = LinkFolders.Full(file), known;
+            if (full == null || !Ours(full) || !IsImage(full)) return null;
             if (_icons.TryGetValue(full, out known)) return known;
-            if (Array.IndexOf(ImageTypes, Path.GetExtension(full).ToLowerInvariant()) < 0 || !File.Exists(full)) return null;
+            if (!File.Exists(full))
+            {
+                string own = Path.Combine(Settings.IconDirectory, Path.GetFileName(full));
+                if (!File.Exists(own)) return null;
+                _icons[full] = own;
+                return own;
+            }
+            if (!Old(full)) return null; // liegt schon in „Symbole“
             byte[] data = SafeIo.ReadBytes(full, 16 * 1024 * 1024);
             if (data == null) return null;
             // Vorhandene Bilder nie überschreiben: Ist genau dieses Bild schon da (z. B. vom Import), wird es mitbenutzt. Sonst mit
@@ -214,6 +271,15 @@ namespace DockPilot
             for (int i = 0; i < data.Length; i++) if (other[i] != data[i]) return false;
             return true;
         }
+    }
+
+    internal enum LinkTrouble { MissingIcon, OldPath, Unreadable }
+
+    /// <summary>Offener Punkt einer Verknüpfung. Detail: Dateiname des fehlenden Symbols, alter Pfad oder Fehlertext.</summary>
+    internal sealed class LinkIssue
+    {
+        public string Name, Detail;
+        public LinkTrouble Trouble;
     }
 
     /// <summary>Inhalt einer Verknüpfung (.lnk), soweit Dock Pilot ihn anpasst.</summary>

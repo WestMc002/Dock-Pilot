@@ -112,7 +112,8 @@ namespace DockPilot
         public bool EdgeGrow = true;              // am ersten/letzten Symbol darf die Leiste über ihr Ende hinauswachsen
         public bool ShelfVisible = true;          // Leiste (Hintergrund) anzeigen; aus = nur Symbole
         public int ShelfOpacity = 100;            // Deckkraft der Leiste (10 – 100 %)
-        public int ShelfRadius = 8;               // Eckenradius der Leiste (0 – 40 px), Windows 11: 8 px wie Fenster und Menüs
+        public int ShelfRadius = 8;               // Eckenradius der Leiste oben (0 – 40 px), Windows 11: 8 px wie Fenster und Menüs
+        public int ShelfRadiusBottom = 8;         // Eckenradius unten (ab 1.117); fehlt der Wert in der Datei, gilt der obere
         public bool Labels = true;                // Beschriftung beim Überfahren
         public bool ShowRunning = true;           // Punkt unter laufenden Programmen
         public int Highlight = 0;                 // Hervorhebung des Symbols unter der Maus, zusätzlich zum Zoom-Effekt: 0 = keine, 6 = leuchten, 7 = Fokus, 8 = federn, 9 = kippen, 11 = wackeln, 12 = Sockel, 13 = Unterstrich, 14 = entsättigen, 15 = einfärben
@@ -165,7 +166,7 @@ namespace DockPilot
             Monitor = o.Monitor; Edge = o.Edge; EdgeDistance = o.EdgeDistance; CenterPercent = o.CenterPercent;
             IconSize = o.IconSize; ZoomSize = o.ZoomSize; ZoomWidth = o.ZoomWidth; ZoomMode = o.ZoomMode; Highlight = o.Highlight; EffectStrength = o.EffectStrength; Spacing = o.Spacing; Reflection = o.Reflection; UniformIcons = o.UniformIcons; KeepWidth = o.KeepWidth;
             KeepMode = o.KeepMode; MinShrink = o.MinShrink; Reserve = o.Reserve; EdgeGrow = o.EdgeGrow;
-            ShelfVisible = o.ShelfVisible; ShelfOpacity = o.ShelfOpacity; ShelfRadius = o.ShelfRadius;
+            ShelfVisible = o.ShelfVisible; ShelfOpacity = o.ShelfOpacity; ShelfRadius = o.ShelfRadius; ShelfRadiusBottom = o.ShelfRadiusBottom;
             LabelSize = o.LabelSize; LabelBold = o.LabelBold; LabelFont = o.LabelFont; LabelColorMode = o.LabelColorMode; LabelCustomColor = o.LabelCustomColor; LabelShadow = o.LabelShadow; LabelShadowSize = o.LabelShadowSize;
             Labels = o.Labels; ShowRunning = o.ShowRunning; ShowUnpinned = o.ShowUnpinned; ActivateRunning = o.ActivateRunning; Preview = o.Preview;
             AutoHide = o.AutoHide; ShowDelay = o.ShowDelay; HideDelay = o.HideDelay;
@@ -308,6 +309,7 @@ namespace DockPilot
             s.ShelfVisible = Ini.GetBool(v, "LeisteAnzeigen", s.ShelfVisible);
             s.ShelfOpacity = Ini.GetInt(v, "LeisteDeckkraft", s.ShelfOpacity, 10, 100);
             s.ShelfRadius = Ini.GetInt(v, "LeisteEckenradius", s.ShelfRadius, 0, 40);
+            s.ShelfRadiusBottom = Ini.GetInt(v, "LeisteEckenradiusUnten", s.ShelfRadius, 0, 40);
             s.ActivateRunning = Ini.GetBool(v, "LaufendeNachVorne", s.ActivateRunning);
             s.AutoHide = Ini.GetBool(v, "AutomatischAusblenden", s.AutoHide);
             s.ShowDelay = Ini.GetInt(v, "EinblendenNach", s.ShowDelay, 0, 5000);
@@ -457,6 +459,7 @@ namespace DockPilot
             sb.AppendLine("LeisteAnzeigen=" + B(ShelfVisible));
             sb.AppendLine("LeisteDeckkraft=" + ShelfOpacity);
             sb.AppendLine("LeisteEckenradius=" + ShelfRadius);
+            sb.AppendLine("LeisteEckenradiusUnten=" + ShelfRadiusBottom);
             sb.AppendLine("[Verhalten]");
             sb.AppendLine("LaufendeNachVorne=" + B(ActivateRunning));
             sb.AppendLine("AutomatischAusblenden=" + B(AutoHide));

@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 
 namespace DockPilot
 {
@@ -144,6 +145,24 @@ namespace DockPilot
             finally { DeleteTree(stage); }
         }
 
+        /// <summary>
+        /// Schon übernommene Verknüpfungen noch einmal prüfen und anpassen (ab 1.116, Einstellungen › Allgemein): Symbole, die es
+        /// am alten Ort nicht mehr gibt, sucht LinkFix in „Symbole“. Läuft im Hintergrund, in einem STA-Thread.
+        /// </summary>
+        public static LinkFix Check()
+        {
+            LinkFix fix = new LinkFix(OldRoots(), new Dictionary<string, string>());
+            if (!Directory.Exists(Settings.LinkDirectory)) return fix;
+            fix.Folder(Settings.LinkDirectory);
+            // Windows merkt sich Symbole je Datei: neu nachsehen lassen
+            try { foreach (KeyValuePair<string, string> link in LinkFiles()) SHChangeNotify(0x2000 /* SHCNE_UPDATEITEM */, 5 /* SHCNF_PATHW */, link.Value, IntPtr.Zero); }
+            catch (Exception ex) { Log.Write("Verknüpfungen prüfen", ex); }
+            return fix;
+        }
+
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        private static extern void SHChangeNotify(int eventId, uint flags, string item1, IntPtr item2);
+
         private static bool Exists(string path)
         {
             return Directory.Exists(path) || File.Exists(path);
@@ -210,8 +229,10 @@ namespace DockPilot
                         string icon = IconLoader.SplitSpecRaw(it.Icon);
                         if (icon.Length > 0) {
                             // auch ein Symbol, das noch direkt im Ordner von RocketDock liegt
-                            string moved = Path.IsPathRooted(IconLoader.Expand(icon)) ? fix.Icon(icon) : null;
+                            bool rooted = Path.IsPathRooted(IconLoader.Expand(icon));
+                            string moved = rooted ? fix.Icon(icon) : null;
                             if (moved != null) { it.Icon = moved + it.Icon.Substring(icon.Length); change = true; }
+                            else if (rooted) fix.CheckIcon(it.Title, icon);
                         }
                     }
                     if (!change) continue;

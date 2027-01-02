@@ -368,19 +368,20 @@ namespace DockPilot
         {
             if (!_s.ShelfVisible) return; // nur Symbole
             float op = Math.Max(0.1f, Math.Min(1f, _s.ShelfOpacity / 100f));
-            float radius = Math.Min(R(_s.ShelfRadius), Math.Min(r.Width, r.Height) / 2f);
+            float top = R(_s.ShelfRadius), bottom = R(_s.ShelfRadiusBottom); // RoundRect begrenzt auf die Größe der Leiste
+            if (top == bottom) top = bottom = Math.Min(top, Math.Min(r.Width, r.Height) / 2f);
             // weicher Schatten
             for (int i = 3; i >= 1; i--)
             {
                 RectangleF sr = RectangleF.Inflate(r, R(i), R(i));
-                using (GraphicsPath path = Theme.RoundRect(sr, radius + R(i)))
+                using (GraphicsPath path = Theme.RoundRect(sr, top + R(i), bottom + R(i)))
                 using (SolidBrush b = new SolidBrush(Color.FromArgb((int)((dark ? 22 / i : 14 / i) * op), 0, 0, 0)))
                     g.FillPath(b, path);
             }
             // Hintergrund wie ein aktives Windows-11-Fenster (Mica): Fensterfarbe, leicht in den Farben des Hintergrundbilds getönt
             Color border = dark ? Color.FromArgb((int)(52 * op), 255, 255, 255) : Color.FromArgb((int)(38 * op), 0, 0, 0);
             RectangleF br = new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1);
-            using (GraphicsPath path = Theme.RoundRect(br, radius))
+            using (GraphicsPath path = Theme.RoundRect(br, top, bottom))
             {
                 if (_mica != null && _monitor.Width > 0 && _monitor.Height > 0)
                 {

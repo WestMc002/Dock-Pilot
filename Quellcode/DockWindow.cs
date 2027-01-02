@@ -431,10 +431,15 @@ namespace DockPilot
         /// <summary>Feste Einträge mit Symbol; Doubt nur bei einheitlicher Größe und geladenem Symbol.</summary>
         public void AddIconEntries(List<IconEntry> list)
         {
+            bool line = true; // jedes Dock beginnt mit einer neuen Gruppe
             foreach (Slot s in _slots)
             {
+                if (s.Item.IsSeparator) line = true;
                 if (s.Item.IsSeparator || s.Item.Temp) continue;
-                list.Add(new IconEntry { Item = s.Item, Dock = Number, Doubt = _s.UniformIcons && s.Look != null ? s.Look.Doubt : IconDoubt.None });
+                IconEntry entry = new IconEntry { Item = s.Item, Dock = Number, LineBefore = line };
+                if (_s.UniformIcons && s.Look != null) { entry.Doubt = s.Look.Doubt; entry.Suggestion = s.Look.Suggestion; }
+                list.Add(entry);
+                line = false;
             }
         }
 

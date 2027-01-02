@@ -434,20 +434,14 @@ namespace DockPilot
                 MessageBox.Show(L.F("Die Ordner wurden nicht übernommen, im Dock hat sich nichts geändert.\n\n{0}", error), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
+            LinkDialog.Log(fix);
+            if (fix.Left.Count > 0) { LinkDialog.Show(VisibleForm, fix); return; }
             string text = L.F("Die Ordner liegen jetzt hier:\n{0}\n\nDie Einträge im Dock sind umgestellt.", Settings.LinkDirectory);
             if (fix.Fixed > 0)
                 text += " " + (fix.Fixed == 1 ? L.T("1 Verknüpfung zeigte noch in den alten Ordner und ist angepasst.")
                                               : L.F("{0} Verknüpfungen zeigten noch in den alten Ordner und sind angepasst.", fix.Fixed));
-            if (fix.Left.Count > 0)
-            {
-                List<string> shown = fix.Left.Count > 8 ? fix.Left.GetRange(0, 7) : fix.Left;
-                text += "\n\n" + L.T("Diese Verknüpfungen brauchen den alten Ordner weiter oder ließen sich nicht prüfen:") + "\n" + string.Join("\n", shown.ToArray());
-                if (shown.Count < fix.Left.Count) text += "\n" + L.F("… und {0} weitere", fix.Left.Count - shown.Count);
-                text += "\n\n" + L.T("Die alten Ordner sind unverändert. Bitte erst löschen, wenn diese Verknüpfungen geändert sind.");
-                Log.Write("Ordner übernehmen", "Zeigen weiter in den alten Ordner oder nicht prüfbar: " + string.Join(", ", fix.Left.ToArray()));
-            }
-            else text += "\n\n" + L.T("Die alten Ordner sind unverändert; Sie können sie löschen, wenn RocketDock sie nicht mehr braucht.");
-            MessageBox.Show(text, AppInfo.Name, MessageBoxButtons.OK, fix.Left.Count > 0 ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+            text += "\n\n" + L.T("Die alten Ordner sind unverändert; Sie können sie löschen, wenn RocketDock sie nicht mehr braucht.");
+            MessageBox.Show(text, AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         // ------------------------------------------------------------------ Weitere Docks und Profile

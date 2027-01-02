@@ -139,8 +139,15 @@ lassen sich Verknüpfungen ohne Administratorrechte ablegen. Die Einträge aller
 Docks und Profile werden umgestellt. Auch die Verknüpfungen selbst prüft Dock
 Pilot: Liegt ihr Symbol noch bei RocketDock, kommt das Bild in den Ordner
 "Symbole", und die Verknüpfung zeigt dorthin. Vorhandene Bilder werden nicht
-überschrieben; gleiche Bilder werden mitbenutzt. Verknüpfungen, die den alten
-Ordner weiter brauchen (z. B. ein Programm darin), nennt Dock Pilot am Ende.
+überschrieben; gleiche Bilder werden mitbenutzt. Gibt es das Bild am alten Ort
+nicht mehr, gilt ein Bild mit gleichem Namen im Ordner "Symbole". Was offen
+bleibt, steht am Ende in einer Liste: fehlende Bilder mit ihrem Dateinamen
+und den Verknüpfungen dazu sowie Verknüpfungen, die noch in den alten Ordner
+zeigen (z. B. auf ein Programm darin).
+Fehlende Bilder mit genau diesem Namen in den Ordner "Symbole" kopieren und
+"Erneut prüfen" wählen. Später geht das über Einstellungen > Allgemein >
+"Verknüpfungen prüfen", z. B. auch auf einem zweiten PC nach dem
+Wiederherstellen einer Sicherung.
 Die alten Ordner bleiben unverändert; löschen Sie sie selbst, wenn RocketDock
 sie nicht mehr braucht. "Später" fragt
 beim nächsten Start wieder, "Nicht mehr fragen" erst wieder nach einer neuen
@@ -186,13 +193,16 @@ immer in der Ausgangsgröße.
   "Laufende ohne Eintrag" gibt es nur im ersten Dock.
 - Symbole: Größe, Abstand zwischen den Symbolen, laufende Programme
   markieren, laufende ohne Eintrag anzeigen, Fenstervorschau, Spiegelung; Leiste anzeigen (aus = nur Symbole), Deckkraft und
-  Eckenradius der Leiste; Ordner mit den eigenen Symbolen öffnen
+  Eckenradius der Leiste (oben und unten getrennt); Ordner mit den eigenen Symbolen öffnen
   Einheitliche Größe: "Symbole angleichen" (Standard aus) zeichnet alle Symbole
   gleich groß. Durchsichtiger Rand, Schatten und Spiegelungen zählen nicht mit,
   volle Quadrate werden etwas kleiner. Die Bilder selbst bleiben unverändert.
   Ist das Ergebnis unsicher (weißer Hintergrund, sehr viel Rand, sehr schmal,
   fast durchsichtig), hat das Symbol im Dock einen orangen Punkt, solange die
-  Seite offen ist, und steht in der Auswahl "Feineinstellung" oben. Mit "Größe
+  Seite offen ist, und in der Auswahl "Feineinstellung" steht "bitte prüfen"
+  dahinter. Die Auswahl hat Reihenfolge und Trennlinien wie das Dock. Bei
+  weißem Hintergrund und sehr viel Rand nennt Dock Pilot eine Größe als
+  Vorschlag. Mit "Größe
   dieses Symbols" (70 bis 130 %) lässt sich jedes Symbol einzeln anpassen, auch
   ohne "Symbole angleichen"; im Dock ist es dabei eingerahmt. Der Punkt
   verschwindet, sobald das Symbol von Hand angepasst ist.
@@ -243,6 +253,7 @@ immer in der Ausgangsgröße.
   "Updates").
   Sichern und Wiederherstellen: Dock und Einstellungen sichern, Sicherung
   wiederherstellen (beides auch unter "Extras"), RocketDock übernehmen,
+  Verknüpfungen prüfen (siehe "Ordner der Ordnermenüs übernehmen"),
   Datenordner öffnen.
   Sichern: Docks (aktives Profil) und Einstellungen in eine Datei sichern
   (*.dockpilot) und wiederherstellen, z. B. für einen zweiten PC. Vor dem

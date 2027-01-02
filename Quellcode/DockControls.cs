@@ -21,6 +21,8 @@ namespace DockPilot
         private string[] _choices = new string[0];
         private int _index = -1;
         public event EventHandler SelectionChanged;
+        /// <summary>Trennlinie vor diesem Eintrag? null = keine Trennlinien.</summary>
+        public Predicate<int> LineBefore;
 
         public ChoiceBox() { TabStop = true; }
 
@@ -55,6 +57,7 @@ namespace DockPilot
             for (int i = 0; i < _choices.Length; i++)
             {
                 int idx = i;
+                if (i > 0 && LineBefore != null && LineBefore(i)) mb.Separator();
                 GlyphMenuItem item = mb.Item(_choices[i], '\0', delegate { SelectedIndex = idx; });
                 item.Radio = true;
                 item.Checked = i == _index;

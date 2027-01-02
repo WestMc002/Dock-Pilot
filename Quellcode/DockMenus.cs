@@ -830,6 +830,13 @@ namespace DockPilot
         private static readonly Dictionary<string, Bitmap> IconCache = new Dictionary<string, Bitmap>(StringComparer.OrdinalIgnoreCase);
         private static Control _invoker;
 
+        /// <summary>Symbole beim nächsten Öffnen neu laden (nach „Verknüpfungen prüfen“; die Änderungszeit bleibt dabei gleich). UI-Thread.</summary>
+        internal static void ForgetIcons()
+        {
+            foreach (Bitmap b in IconCache.Values) b.Dispose(); // die Menüs zeichnen Kopien
+            IconCache.Clear();
+        }
+
         private static string CacheKey(string path, int size)
         {
             long stamp = 0;

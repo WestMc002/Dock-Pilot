@@ -43,7 +43,7 @@ namespace DockPilot
         private int _pageY, _pageW;               // beim Aufbau: nächste freie Höhe und Breite der Karten der aktuellen Seite
         private ChoiceBox _anim, _zoomMode, _labelColor;
         private ToggleSwitch _reflection, _keepWidth, _edgeGrow, _shelfVisible, _preview, _unpinned;
-        private Stepper _minShrink, _reserve, _shelfOpacity, _shelfRadius;
+        private Stepper _minShrink, _reserve, _shelfOpacity, _shelfRadius, _shelfRadiusBottom;
         private ChoiceBox _keepMode, _labelFont;
         private List<string> _fontNames;          // installierte Schriften (Index + 1 in _labelFont, 0 = Windows-Standard)
         /// <summary>Sicherung einspielen (vom Tray gesetzt). Rückgabe true = eingespielt.</summary>
@@ -528,6 +528,7 @@ namespace DockPilot
             _shelfVisible.Checked = _edit.ShelfVisible;
             _shelfOpacity.Value = _edit.ShelfOpacity;
             _shelfRadius.Value = _edit.ShelfRadius;
+            _shelfRadiusBottom.Value = _edit.ShelfRadiusBottom;
             _spacing.Value = _edit.Spacing;
             _labelSize.Value = _edit.LabelSize;
             _labelBold.Checked = _edit.LabelBold;
@@ -685,7 +686,7 @@ namespace DockPilot
             bool bubble = zm == 0 || zm == 1 || zm == 5; // Blase (auch Automatisch, wenn es Blase wählt)
             _keepWidth.Enabled = bubble;
             _keepMode.Enabled = _minShrink.Enabled = _reserve.Enabled = _edgeGrow.Enabled = bubble && _keepWidth.Checked;
-            _shelfOpacity.Enabled = _shelfRadius.Enabled = _shelfVisible.Checked;
+            _shelfOpacity.Enabled = _shelfRadius.Enabled = _shelfRadiusBottom.Enabled = _shelfVisible.Checked;
             _raise.Enabled = !_onTop.Checked;
             _showDelay.Enabled = _autoHide.Checked || (!_onTop.Checked && _raise.Checked);
             _hideDelay.Enabled = _autoHide.Checked;
@@ -719,6 +720,7 @@ namespace DockPilot
             _edit.ShelfVisible = _shelfVisible.Checked;
             _edit.ShelfOpacity = _shelfOpacity.Value;
             _edit.ShelfRadius = _shelfRadius.Value;
+            _edit.ShelfRadiusBottom = _shelfRadiusBottom.Value;
             _edit.Spacing = _spacing.Value;
             _edit.LabelSize = _labelSize.Value;
             _edit.LabelBold = _labelBold.Checked;

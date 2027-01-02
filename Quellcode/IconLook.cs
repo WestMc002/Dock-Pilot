@@ -29,6 +29,8 @@ namespace DockPilot
         /// <summary>Faktor gegenüber der bisherigen Größe; Mitte des sichtbaren Teils (0 … 1).</summary>
         public float Factor = 1f, CenterX = 0.5f, CenterY = 0.5f;
         public IconDoubt Doubt = IconDoubt.None;
+        /// <summary>Vorschlag für die Feineinstellung in Prozent, 0 = keiner (ab 1.116).</summary>
+        public int Suggestion = 0;
 
         public static IconLook Measure(Bitmap image)
         {
@@ -58,10 +60,44 @@ namespace DockPilot
             look.Factor = Math.Min(MaxFactor, factor);
             look.CenterX = (x0 + bw / 2f) / w;
             look.CenterY = (y0 + bh / 2f) / h;
-            if (white) look.Doubt = IconDoubt.White;
-            else if (factor > MaxFactor + 0.01f) look.Doubt = IconDoubt.Empty;
+            if (white)
+            {
+                look.Doubt = IconDoubt.White;
+                look.Suggestion = Suggest(size / (float)Content(px, w, x0, y0, bw, bh));
+            }
+            else if (factor > MaxFactor + 0.01f)
+            {
+                look.Doubt = IconDoubt.Empty;
+                look.Suggestion = Suggest(factor / MaxFactor);
+            }
             else if (Math.Min(bw, bh) < size * 0.5f) look.Doubt = IconDoubt.Narrow;
             return look;
+        }
+
+        /// <summary>Auf 5 % gerundet und begrenzt; 0, wenn sich der Unterschied nicht lohnt.</summary>
+        private static int Suggest(float factor)
+        {
+            int percent = Math.Min(MaxScale, (int)Math.Round(factor * 20f) * 5);
+            return percent > 100 ? percent : 0;
+        }
+
+        /// <summary>Längere Seite dessen, was auf dem weißen Hintergrund steht.</summary>
+        private static int Content(byte[] px, int w, int x0, int y0, int bw, int bh)
+        {
+            // nur innen messen: der Rand der weißen Fläche ist oft leicht grau
+            int inset = Math.Max(1, (int)Math.Round(Math.Min(bw, bh) * 0.04f));
+            int cx0 = bw, cy0 = bh, cx1 = -1, cy1 = -1;
+            for (int y = inset; y < bh - inset; y++)
+                for (int x = inset; x < bw - inset; x++)
+                {
+                    int i = ((y0 + y) * w + x0 + x) * 4;
+                    if (px[i + 3] < 128 || (px[i] > 232 && px[i + 1] > 232 && px[i + 2] > 232)) continue;
+                    if (x < cx0) cx0 = x;
+                    if (x > cx1) cx1 = x;
+                    if (y < cy0) cy0 = y;
+                    if (y > cy1) cy1 = y;
+                }
+            return cx1 < 0 ? Math.Max(bw, bh) : Math.Max(cx1 - cx0, cy1 - cy0) + 1;
         }
 
         /// <summary>Ist der Rand des sichtbaren Teils überwiegend weiß und deckend (Symbol auf weißem Hintergrund)?</summary>
@@ -123,8 +159,10 @@ namespace DockPilot
         }
 
         /// <summary>Kurzer Grund für „Bitte prüfen“; null, wenn nichts unsicher ist.</summary>
-        public static string Reason(IconDoubt doubt)
+        public static string Reason(IconDoubt doubt, int suggestion)
         {
+            if (suggestion > 0 && doubt == IconDoubt.White) return L.F("Weißer Hintergrund, Vorschlag: {0} %", suggestion);
+            if (suggestion > 0 && doubt == IconDoubt.Empty) return L.F("Sehr viel Rand, Vorschlag: {0} %", suggestion);
             switch (doubt)
             {
                 case IconDoubt.White: return L.T("Bitte prüfen: weißer Hintergrund");
@@ -145,5 +183,7 @@ namespace DockPilot
         public DockItem Item;
         public int Dock;
         public IconDoubt Doubt;
+        public int Suggestion;    // Vorschlag in Prozent, 0 = keiner
+        public bool LineBefore;   // im Dock steht davor eine Trennlinie (oder ein anderes Dock)
     }
 }

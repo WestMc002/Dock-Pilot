@@ -135,8 +135,14 @@ shortcuts can be added without administrator rights. The items of all docks and
 profiles are switched. Dock Pilot also checks the shortcuts themselves: if their
 icon is still in the RocketDock folder, the image is copied to the folder
 "Symbole" and the shortcut points there. Existing images are not overwritten;
-identical ones are reused. Shortcuts that still need the old
-folder (e.g. a program in it) are listed at the end. The old folders stay
+identical ones are reused. If the image no longer exists in its old place, an
+image with the same name in the folder "Symbole" is used. Anything left over is
+listed at the end: missing images with their file name and the shortcuts using
+them, and shortcuts that still point to the old folder (e.g. to a program in
+it). Copy missing images with exactly this name to the folder "Symbole" and
+choose "Check again". Later this is available under Settings > General >
+"Check shortcuts", e.g. on a second PC after restoring a backup.
+The old folders stay
 unchanged; delete them yourself once RocketDock no longer needs them. "Later" asks again at the next start, "Don't
 ask again" only after a new import from RocketDock. Other folders under "Program
 Files" are left alone. If Dock Pilot is running as administrator, it does not
@@ -178,13 +184,16 @@ opens in its original size.
   programs without an item" only exist in the first dock.
 - Icons: size, spacing between icons, mark running programs, show running
   programs without an item, window preview, reflection; show shelf (off =
-  icons only), opacity and corner radius of the shelf
+  icons only), opacity and corner radius of the shelf (top and
+  bottom separately)
   Uniform size: "Match icon sizes" (off by default) draws all icons at the same
   size. Transparent margins, shadows and reflections do not count, full squares
   are drawn slightly smaller. The images themselves stay unchanged. If the
   result is uncertain (white background, very large margin, very narrow, almost
   transparent), the icon in the dock shows an orange dot while the page is open
-  and is listed first under "Fine adjustment". "Size of this icon" (70 to 130 %)
+  and is marked "please check" under "Fine adjustment". That list has the same
+  order and dividers as the dock. For a white background and very wide margins
+  Dock Pilot suggests a size. "Size of this icon" (70 to 130 %)
   adjusts each icon individually, even without "Match icon sizes"; the icon is
   framed in the dock. The dot disappears once the icon is adjusted manually.
 - Zoom: zoom effect, i.e. how the icons under the mouse grow (automatic,
@@ -231,7 +240,8 @@ opens in its original size.
   "Save".
   Updates: "Check automatically" and "Update automatically" (see "Updates").
   Backup and restore: back up dock and settings, restore a backup (both also
-  under "Tools"), import from RocketDock, open the data folder.
+  under "Tools"), import from RocketDock, check shortcuts (see "Copying the
+  folders of folder menus"), open the data folder.
   Back up: back up the docks (active profile) and settings to a file
   (*.dockpilot) and restore them, e.g. for a second PC. Before restoring,
   Dock Pilot shows all items of the backup with target and parameters. Items

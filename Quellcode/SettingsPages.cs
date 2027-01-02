@@ -239,7 +239,7 @@ namespace DockPilot
         private PageHost PageSymbole(int contentX, int top, int colW, int pageH)
         {
             PageHost page = NewPage(contentX, top, colW, pageH);
-            Card icons = AddCard(page, L.T("Symbole"), 10);
+            Card icons = AddCard(page, L.T("Symbole"), 11);
             _iconPage = page;
             _iconSize = MakeStepper(16, 128, "px");
             AddRow(icons, L.T("Symbolgröße"), L.T("Größe der Symbole ohne Zoom"), _iconSize, Row(0));
@@ -265,12 +265,15 @@ namespace DockPilot
             _shelfOpacity.Step = 5;
             AddRow(icons, L.T("Deckkraft der Leiste"), L.T("Wie stark der Hintergrund deckt"), _shelfOpacity, Row(7));
             _shelfRadius = MakeStepper(0, 40, "px");
-            Label srLabel = AddRow(icons, L.T("Eckenradius der Leiste"), L.T("Rundung der Ecken, 0 = eckig"), _shelfRadius, Row(8));
+            Label srLabel = AddRow(icons, L.T("Eckenradius oben"), L.T("Rundung der oberen Ecken der Leiste, 0 = eckig"), _shelfRadius, Row(8));
             _tip.SetToolTip(srLabel, L.T("0 = eckig. Standard: 8 px wie Fenster und Menüs in Windows 11."));
+            _shelfRadiusBottom = MakeStepper(0, 40, "px");
+            Label sbLabel = AddRow(icons, L.T("Eckenradius unten"), L.T("Rundung der unteren Ecken der Leiste, 0 = eckig"), _shelfRadiusBottom, Row(9));
+            _tip.SetToolTip(sbLabel, L.T("0 = eckig. Standard: 8 px wie Fenster und Menüs in Windows 11."));
             ModernButton pack = new ModernButton();
             pack.Text = L.T("Öffnen");
             RowButton(pack, "\uE838"); // Ordner öffnen
-            Label packLabel = AddRow(icons, L.T("Eigene Symbole"), L.T("Ordner für Bilder, die Programmsymbole ersetzen"), pack, Row(9));
+            Label packLabel = AddRow(icons, L.T("Eigene Symbole"), L.T("Ordner für Bilder, die Programmsymbole ersetzen"), pack, Row(10));
             _tip.SetToolTip(packLabel, L.T("Ordner „Symbole“: Ein Bild (PNG oder ICO), das wie der Eintrag oder wie sein Programm heißt\n(z. B. „Editor.png“ oder „notepad.ico“), ersetzt das Programmsymbol. Gilt nach einem Neustart von Dock Pilot.\nHier liegen auch die aus RocketDock übernommenen Symbole."));
             pack.Click += delegate
             {
@@ -285,7 +288,8 @@ namespace DockPilot
             _iconPick = MakeChoice(S(240));
             AddRow(same, L.T("Feineinstellung"), "", _iconPick, Row(1));
             _iconPickInfo = (Label)same.Controls[same.Controls.Count - 1];
-            _iconPick.SelectionChanged += delegate { if (!_iconLoading) ShowIconScale(); };
+            _iconPick.LineBefore = delegate (int i) { return i < _iconList.Count && _iconList[i].LineBefore; };
+            _iconPick.SelectionChanged += delegate { if (!_iconLoading) { _iconChosen = true; ShowIconScale(); } };
             _iconScale = MakeStepper(IconLook.MinScale, IconLook.MaxScale, "%");
             _iconScale.Step = 5;
             _iconScale.Value = 100;
@@ -295,6 +299,7 @@ namespace DockPilot
             {
                 IconEntry e = CurrentIcon();
                 if (_iconLoading || e == null) return;
+                _iconChosen = true;
                 e.Item.PreviewScale = _iconScale.Value;
                 if (IconScaled != null) IconScaled(e.Item);
                 RefreshIcons();
@@ -313,6 +318,7 @@ namespace DockPilot
         private List<IconEntry> _iconList = new List<IconEntry>();
         private string _iconState; // Stand, mit dem die Auswahl zuletzt gefüllt wurde
         private bool _iconLoading;
+        private bool _iconChosen; // vom Benutzer gewählt: nicht mehr selbst auf ein unsicheres Symbol springen
 
         private static int ScaleOf(DockItem it)
         {
@@ -335,7 +341,8 @@ namespace DockPilot
 
         /// <summary>
         /// Auswahl der Symbole auf dem Stand der Docks halten (Symbole laden im Hintergrund, Einträge können sich ändern) und die
-        /// Markierungen im Dock zeigen, solange die Seite offen ist. Unsichere Symbole stehen oben.
+        /// Markierungen im Dock zeigen, solange die Seite offen ist. Reihenfolge und Trennlinien wie im Dock (ab 1.116); beim
+        /// Öffnen ist das erste unsichere Symbol gewählt.
         /// </summary>
         private void RefreshIcons()
         {
@@ -346,10 +353,8 @@ namespace DockPilot
                 if (MarkIcons != null) MarkIcons(false, null);
                 return;
             }
-            List<IconEntry> all = Icons();
-            List<IconEntry> list = all.FindAll(delegate (IconEntry e) { return e.Doubt != IconDoubt.None; });
-            list.AddRange(all.FindAll(delegate (IconEntry e) { return e.Doubt == IconDoubt.None; }));
-            bool several = all.Exists(delegate (IconEntry e) { return e.Dock > 1; });
+            List<IconEntry> list = Icons();
+            bool several = list.Exists(delegate (IconEntry e) { return e.Dock > 1; });
             int check = 0;
             string[] names = new string[list.Count];
             for (int i = 0; i < list.Count; i++)
@@ -363,11 +368,12 @@ namespace DockPilot
             string state = string.Join("\n", names);
             IconEntry current = CurrentIcon();
             bool same = state == _iconState && list.Count == _iconList.Count;
-            for (int i = 0; same && i < list.Count; i++) same = list[i].Item == _iconList[i].Item && list[i].Doubt == _iconList[i].Doubt;
+            for (int i = 0; same && i < list.Count; i++) same = list[i].Item == _iconList[i].Item && list[i].Doubt == _iconList[i].Doubt && list[i].LineBefore == _iconList[i].LineBefore;
             if (!same)
             {
                 _iconState = state;
-                int select = current == null ? -1 : list.FindIndex(delegate (IconEntry e) { return e.Item == current.Item; });
+                int select = current == null || !_iconChosen ? -1 : list.FindIndex(delegate (IconEntry e) { return e.Item == current.Item; });
+                if (select < 0) select = list.FindIndex(delegate (IconEntry e) { return e.Doubt != IconDoubt.None && ScaleOf(e.Item) == 100; });
                 _iconLoading = true;
                 _iconList = list;
                 _iconPick.Choices = names;
@@ -390,7 +396,7 @@ namespace DockPilot
             _iconLoading = true;
             _iconScale.Value = ScaleOf(e.Item);
             _iconLoading = false;
-            string reason = ScaleOf(e.Item) == 100 ? IconLook.Reason(e.Doubt) : null;
+            string reason = ScaleOf(e.Item) == 100 ? IconLook.Reason(e.Doubt, e.Suggestion) : null;
             SetInfo(_iconScaleInfo, reason ?? (ScaleOf(e.Item) != 100 ? L.T("Von Hand angepasst, 100 % = automatisch") : L.T("100 % = ohne Anpassung von Hand")));
             if (MarkIcons != null && _iconPage.Visible) MarkIcons(true, e.Item);
         }
@@ -678,7 +684,7 @@ namespace DockPilot
             _autoInstall.CheckedChanged += delegate { if (_autoInstall.Checked) _autoInstallTurnedOn = true; };
             if (Demo.Active) _autoInstall.Enabled = false;
 
-            Card backup = AddCard(page, L.T("Sichern und Wiederherstellen"), 4);
+            Card backup = AddCard(page, L.T("Sichern und Wiederherstellen"), 5);
             ModernButton save = new ModernButton();
             save.Text = L.T("Sichern …");
             RowButton(save, "\uE898"); // Sichern
@@ -704,10 +710,16 @@ namespace DockPilot
                     _baseline = Snapshot();
                 }
             };
+            ModernButton links = new ModernButton();
+            links.Text = L.T("Prüfen …");
+            RowButton(links, "\uE73E"); // Häkchen
+            Label linkLabel = AddRow(backup, L.T("Verknüpfungen prüfen"), L.T("Fehlende Symbole übernommener Verknüpfungen suchen"), links, Row(3));
+            _tip.SetToolTip(linkLabel, L.T("Prüft die Verknüpfungen im Ordner „Verknüpfungen“ des Datenordners: Gibt es ein Symbol am alten Ort nicht mehr,\nsucht Dock Pilot ein Bild mit gleichem Namen im Ordner „Symbole“ und trägt es ein. Was fehlt, steht danach in einer Liste."));
+            links.Click += delegate { if (!Demo.Active) LinkDialog.Show(this, null); };
             ModernButton data = new ModernButton();
             data.Text = L.T("Öffnen");
             RowButton(data, "\uE838"); // Ordner öffnen
-            Label dataLabel = AddRow(backup, L.T("Datenordner"), L.T("Einstellungen, Einträge und eigene Symbole"), data, Row(3));
+            Label dataLabel = AddRow(backup, L.T("Datenordner"), L.T("Einstellungen, Einträge und eigene Symbole"), data, Row(4));
             _tip.SetToolTip(dataLabel, L.T("Einstellungen, Einträge (Dock.ini) und eigene Symbole."));
             data.Click += delegate { Shell.Open(Settings.DataDirectory, "", ""); };
             return page;
